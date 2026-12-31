@@ -11,11 +11,11 @@ Project rules forbid reimplementing an established engine without a documented r
 ## Options
 
 1. **pvlib** (BSD-3-Clause): established and more accurate, but adds pandas and SciPy. A pvlib environment measured 269 MB.
-2. **In-house Meeus/NOAA equations:** about 150 lines with no dependency.
+2. **In-house Meeus/NOAA equations:** about 200 lines with no dependency.
 
 ## Proposed decision
 
-Option 2, limited to solar geometry for 1901 to 2099. It is validated against pvlib's implementation of the NREL Solar Position Algorithm. Results are in `docs/ANALYSIS_METHODS.md`, and reference values are part of the test suite.
+Option 2, limited to solar geometry for 1901 to 2099. It is validated against pvlib's implementation of the NREL Solar Position Algorithm and Astropy. Results are in `docs/SCIENTIFIC_VALIDATION.md`, and reference values are part of the test suite.
 
 This choice does not extend to irradiance, transposition, or energy yield. Those must use an established engine.
 

@@ -17,12 +17,12 @@ Site boundaries need CRS checks, geodesic area, and polygon validity. `docs/ARCH
 
 ## Proposed decision
 
-Option 3, added only with the boundary slice. The domain stores plain coordinates and a CRS reference, and never imports either library. An adapter performs verification and records library and EPSG database versions. PROJ network access stays off, and an unavailable best transformation is an error.
+Option 3, added only with the boundary slice. The domain stores plain coordinates and a CRS reference, and never imports either library. An adapter performs verification and records library and EPSG database versions. PROJ network access stays off, and an unavailable best transformation is an error unless the user accepts a stated lower accuracy. The export then records the operation and its accuracy.
 
 ## Consequences
 
 - Domain tests run without geospatial libraries.
-- Boundaries on datums whose best transformation needs an uninstalled grid (for example EPSG:27700) can be analysed but not exported as WGS 84 GeoJSON.
+- Boundaries on datums whose best transformation needs an uninstalled grid (for example EPSG:27700) can be analysed, but exported as WGS 84 GeoJSON only with accepted lower accuracy.
 - The runtime installation grows by about 100 MB, mostly NumPy and PROJ data.
 - GEOS is LGPL-2.1 and certifi is MPL-2.0; review their terms before distributing a bundled application.
 

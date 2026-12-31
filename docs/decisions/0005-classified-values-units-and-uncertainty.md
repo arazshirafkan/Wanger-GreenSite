@@ -21,13 +21,14 @@ Project policy requires explicit classification, units, unknowns, and uncertaint
 4. **Unknown** values, observations, and results use an explicit type with a reason. An optional descriptive field that was not supplied is `None` and is reported as "unknown (not supplied)".
 5. **Units** are a small closed enumeration. Supplied values keep their original unit.
 6. **Uncertainty** is explicitly not stated, standard, expanded, or an interval. *Not stated* is never treated as zero.
+7. **Results** carry propagated uncertainty where every input states one and the method supports it. Otherwise they say *not propagated*, with the reason.
 
 ## Consequences
 
 - A synthetic value cannot also say which real classification it stands in for.
-- Input uncertainty is stored but not propagated into results.
+- Propagation covers massing, climate means and totals. Boundaries have no coordinate uncertainty, so site area has none either.
 - Pint is not needed. Reconsider it when methods need compound-unit algebra.
 
 ## Revisit when
 
-A method needs uncertainty propagation, or these forms cannot represent its inputs or results.
+Correlated inputs matter, or these forms cannot represent its inputs or results.
