@@ -1,0 +1,27 @@
+{
+ "database": "SQLite 3",
+ "updates_of_different_fields": {
+  "pairs": 150,
+  "pairs_with_a_lost_update": 0,
+  "status": {
+   "200": 300
+  }
+ },
+ "updates_of_the_same_field": {
+  "pairs": 150,
+  "pairs_without_one_winner": 0,
+  "status": {
+   "200": 150,
+   "409": 150
+  },
+  "successful_retries_with_the_new_version": 150
+ },
+ "boundary_writes": {
+  "requests": 40,
+  "status": {
+   "201": 40
+  },
+  "stored_revisions": 40,
+  "revisions_are_contiguous": true
+ }
+}

@@ -1,0 +1,152 @@
+{
+ "greensite": "1.0.0rc1",
+ "reference": "pvlib 0.16.2",
+ "numpy": "2.6.0",
+ "python": "3.12.3",
+ "mode": "events",
+ "seed": 20261231,
+ "assumed_angle_error_deg": 0.02,
+ "seconds": 155,
+ "results": {
+  "|lat| 0-60": {
+   "error_seconds": {
+    "noon": {
+     "count": 900,
+     "mean": 0.9738545622222222,
+     "p50": 0.838781,
+     "p95": 2.3084146499999996,
+     "p99": 2.6405504799999995,
+     "max": 3.197023
+    },
+    "sunrise": {
+     "count": 900,
+     "mean": 1.0771246188888888,
+     "p50": 0.895559,
+     "p95": 2.7747065499999994,
+     "p99": 3.4337974599999996,
+     "max": 3.856914
+    },
+    "sunset": {
+     "count": 900,
+     "mean": 1.3221686166666666,
+     "p50": 1.2107355000000002,
+     "p95": 2.8070326999999997,
+     "p99": 3.1688708299999995,
+     "max": 3.775248
+    },
+    "day_length": {
+     "count": 900,
+     "mean": 1.5773991600000001,
+     "p50": 1.3896545000000002,
+     "p95": 2.755362649999999,
+     "p99": 3.376093469999999,
+     "max": 4.247645
+    }
+   },
+   "events_with_a_stated_limit": 1800,
+   "events_outside_their_stated_limit": 0,
+   "worst_outside": null,
+   "events_without_a_limit_error_seconds": {
+    "count": 0
+   },
+   "absent_in_both": 0,
+   "present_in_only_one": 0,
+   "largest_margin_of_those_deg": null
+  },
+  "|lat| 60-66": {
+   "error_seconds": {
+    "noon": {
+     "count": 600,
+     "mean": 1.023274485,
+     "p50": 0.8675714999999999,
+     "p95": 2.4520261499999996,
+     "p99": 3.2552391,
+     "max": 3.747558
+    },
+    "sunrise": {
+     "count": 600,
+     "mean": 1.8423657299999998,
+     "p50": 1.6744605,
+     "p95": 4.2459571999999985,
+     "p99": 5.247845589999996,
+     "max": 13.211098
+    },
+    "sunset": {
+     "count": 600,
+     "mean": 2.365760133333333,
+     "p50": 2.265275,
+     "p95": 4.60914845,
+     "p99": 6.573287569999996,
+     "max": 10.692296
+    },
+    "day_length": {
+     "count": 600,
+     "mean": 3.9063976833333336,
+     "p50": 3.6501295000000002,
+     "p95": 6.933759249999999,
+     "p99": 9.898011109999997,
+     "max": 22.869613
+    }
+   },
+   "events_with_a_stated_limit": 1200,
+   "events_outside_their_stated_limit": 0,
+   "worst_outside": null,
+   "events_without_a_limit_error_seconds": {
+    "count": 0
+   },
+   "absent_in_both": 0,
+   "present_in_only_one": 0,
+   "largest_margin_of_those_deg": null
+  },
+  "|lat| 66-89.5": {
+   "error_seconds": {
+    "noon": {
+     "count": 1500,
+     "mean": 0.9861061900000001,
+     "p50": 0.831685,
+     "p95": 2.3905564499999996,
+     "p99": 2.87742668,
+     "max": 3.769046
+    },
+    "sunrise": {
+     "count": 552,
+     "mean": 4.2454624565217385,
+     "p50": 2.945681,
+     "p95": 13.949944799999983,
+     "p99": 27.18520068000001,
+     "max": 42.627694
+    },
+    "sunset": {
+     "count": 554,
+     "mean": 4.585179281588448,
+     "p50": 3.2766285,
+     "p95": 14.822277100000006,
+     "p99": 25.344537920000032,
+     "max": 63.744989
+    },
+    "day_length": {
+     "count": 550,
+     "mean": 8.4002526,
+     "p50": 5.7788465,
+     "p95": 27.249330599999997,
+     "p99": 52.128176759999995,
+     "max": 88.693348
+    }
+   },
+   "events_with_a_stated_limit": 1106,
+   "events_outside_their_stated_limit": 0,
+   "worst_outside": null,
+   "events_without_a_limit_error_seconds": {
+    "count": 5,
+    "mean": 77.290495,
+    "p50": 73.226711,
+    "p95": 130.3433882,
+    "p99": 141.72960884,
+    "max": 144.576164
+   },
+   "absent_in_both": 1889,
+   "present_in_only_one": 0,
+   "largest_margin_of_those_deg": null
+  }
+ }
+}
