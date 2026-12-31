@@ -454,9 +454,9 @@ function compared(answer, names) {
       ...row.cells.map((cell) => [
         cell.value === null ? h("span", { class: "soft" }, cell.note ?? "No result") : shown(cell.value),
         cell.difference_from_baseline ? h("div", { class: "soft small" },
-          `${cell.difference_from_baseline.magnitude > 0 ? "+" : ""}${quantity(cell.difference_from_baseline)}`) : null,
+          `Difference ${cell.difference_from_baseline.magnitude > 0 ? "+" : ""}${quantity(cell.difference_from_baseline)}`) : null,
         cell.uncertainty?.kind === "standard"
-          ? h("div", { class: "soft small" }, uncertainty(cell.uncertainty)) : null]),
+          ? h("div", { class: "soft small" }, `Uncertainty ${quantity(cell.uncertainty.value)} (standard)`) : null]),
       [tag(row.comparability), row.comparability === "comparable" ? null
         : h("div", { class: "soft small" }, row.explanation)],
     ]), "Comparison of scenarios"),
