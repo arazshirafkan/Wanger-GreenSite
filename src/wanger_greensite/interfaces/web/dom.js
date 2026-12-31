@@ -1,3 +1,5 @@
+import { fixed, known, rtl, t } from "./language.js";
+
 // Small helpers for building the page. All text goes in as text, never as markup.
 
 export function h(tag, properties, ...children) {
@@ -31,11 +33,11 @@ export function notify(text) {
 // Words and numbers
 
 /** Coordinates keep the digits that tell places on one site apart. */
-export const degrees = (value) => `${value.toFixed(6)}°`;
+export const degrees = (value, digits = 6) => fixed(`${value.toFixed(digits)}°`);
 
 export const words = (code) => {
   const text = String(code).replaceAll("_", " ").replaceAll("-", " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return known(text.charAt(0).toUpperCase() + text.slice(1));
 };
 
 export function number(value) {
@@ -49,42 +51,52 @@ const UNITS = { 1: "", count: "", deg: "°", degC: "°C", degF: "°F", m2: "m²"
   "W/m2": "W/m²", "K.d": "K·d" };
 export const unit = (code) => UNITS[code] ?? code;
 
-export function quantity(value) {
+export function quantity(value, signed = false) {
   const symbol = unit(value.unit);
-  return number(value.magnitude) + (symbol === "°" ? "°" : symbol ? `\u00a0${symbol}` : "");
+  const sign = signed && value.magnitude > 0 ? "+" : "";
+  return fixed(sign + number(value.magnitude) +
+    (symbol === "°" ? "°" : symbol ? `\u00a0${symbol}` : ""));
 }
 
 /** Show the clock time that the server stated, without moving it to this computer's zone. */
 export function moment(text) {
   const match = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:\d\d)?/.exec(text);
   if (!match) return text;
-  const month = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[match[2] - 1];
   const zone = !match[5] || match[5] === "Z" || match[5] === "+00:00" ? "UTC" : `UTC${match[5]}`;
-  return `${Number(match[3])} ${month} ${match[1]}, ${match[4]} ${zone}`;
+  return fixed(`${date(text)}, ${match[4]} ${zone}`);
+}
+
+/** The date in a time that the server stated. */
+export function date(text) {
+  const match = /^(\d{4})-(\d\d)-(\d\d)/.exec(text);
+  // English month names inside Persian text would be hard to read.
+  if (rtl) return fixed(match[0]);
+  const month = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[match[2] - 1];
+  return `${Number(match[3])} ${month} ${match[1]}`;
 }
 
 /** A result is a quantity, a time, or an explained unknown. */
 export function shown(value) {
-  if (value === null || value === undefined) return "Not available";
+  if (value === null || value === undefined) return t("Not available");
   if (typeof value === "string") return moment(value);
   if ("magnitude" in value) return quantity(value);
-  return h("span", { class: "soft" }, `Unknown: ${value.explanation || words(value.reason)}`);
+  return h("span", { class: "soft" }, t`Unknown: ${value.explanation || words(value.reason)}`);
 }
 
 export function uncertainty(value) {
   switch (value?.kind) {
     case "standard":
-      return `Standard ${quantity(value.value)}`;
+      return t`Standard ${quantity(value.value)}`;
     case "expanded":
       return `±${quantity(value.half_width)} (k = ${number(value.coverage_factor)})`;
     case "interval":
-      return `${quantity(value.lower)} to ${quantity(value.upper)}`;
+      return t`${quantity(value.lower)} to ${quantity(value.upper)}`;
     case "method_error_bound":
-      return `Method error up to ${quantity(value.half_width)}`;
+      return t`Method error up to ${quantity(value.half_width)}`;
     case "not_propagated":
-      return h("span", { class: "soft" }, "Not propagated");
+      return h("span", { class: "soft" }, t("Not propagated"));
     default:
-      return h("span", { class: "soft" }, "Not stated");
+      return h("span", { class: "soft" }, t("Not stated"));
   }
 }
 
@@ -103,12 +115,12 @@ export function tag(code, text) {
 }
 
 export const syntheticBanner = (what) =>
-  h("p", { class: "synthetic" }, h("span", {}, `Synthetic data. ${what}`));
+  h("p", { class: "synthetic" }, h("span", {}, t`Synthetic data. ${what}`));
 
 export function invalidBanner(records) {
   if (!records.length) return null;
   return h("div", { class: "problem" },
-    h("strong", {}, "Some stored records are not valid and are left out."),
+    h("strong", {}, t("Some stored records are not valid and are left out.")),
     h("ul", {}, records.map((r) => h("li", {}, `${words(r.record_type)} ${r.id}: ${r.reason}`))));
 }
 
@@ -126,7 +138,7 @@ export function problem(error) {
 
 export const facts = (pairs) =>
   h("dl", { class: "facts" }, pairs.filter(Boolean).map(([name, value]) =>
-    [h("dt", {}, name), h("dd", {}, value ?? h("span", { class: "soft" }, "Not supplied"))]));
+    [h("dt", {}, name), h("dd", {}, value ?? h("span", { class: "soft" }, t("Not supplied")))]));
 
 export function table(columns, rows, caption) {
   return h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": caption },

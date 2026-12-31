@@ -385,3 +385,52 @@ def test_problems_are_explained(page: Any, address: str) -> None:
         data=json.dumps({"name": "From elsewhere"}),
     )
     assert answer.status == 403
+
+
+def test_persian_pages_read_from_right_to_left(
+    browser: Any, address: str, services: Services
+) -> None:
+    site = services.sites.get(create_demo(services))
+    context = browser.new_context(base_url=address, viewport={"width": 1280, "height": 900})
+    page = context.new_page()
+    page.set_default_timeout(8000)
+    page.goto(f"/app/#/site/{site.id}")
+    page.get_by_role("button", name="فارسی").click()
+    expect(page.locator("html")).to_have_attribute("dir", "rtl")
+    expect(page.locator("html")).to_have_attribute("lang", "fa")
+    pictures = os.environ.get("GREENSITE_TEST_PICTURES")
+    paths = ["", f"project/{site.project_id}"] + [
+        f"site/{site.id}/{name}"
+        for name in ("", "boundary", "data", "scenarios", "analysis", "findings", "report")
+    ]
+    for width in (1280, 360):
+        page.set_viewport_size({"width": width, "height": 900})
+        for number, path in enumerate(paths):
+            page.goto(f"/app/#/{path.rstrip('/')}")
+            expect(page.locator("main[aria-busy]")).to_have_count(0)
+            expect(page.get_by_role("heading", level=1).first).to_be_visible()
+            assert no_sideways_scroll(page), (path, width)
+            assert page.get_by_role("alert").count() == 0
+            if pictures:
+                page.screenshot(path=f"{pictures}/fa-{width}-{number}.png", full_page=True)
+    # The report is English, so it keeps its own direction.
+    expect(page.locator(".report")).to_have_css("direction", "ltr")
+    # A form still sends the codes that the server expects.
+    page.goto("/app/")
+    form = page.locator("details").filter(has_text="پروژهٔ جدید").last
+    if form.get_attribute("open") is None:
+        form.locator("summary").click()
+    form.get_by_label("نام", exact=True).fill("زمین نمونه")
+    form.get_by_role("button", name="ایجاد پروژه").click()
+    expect(page.get_by_role("heading", level=1, name="زمین نمونه")).to_be_visible()
+    page.get_by_role("button", name="English").click()
+    expect(page.locator("html")).to_have_attribute("dir", "ltr")
+    context.close()
+
+
+def test_the_language_of_the_browser_is_the_first_choice(browser: Any, address: str) -> None:
+    context = browser.new_context(base_url=address, locale="fa-IR")
+    page = context.new_page()
+    page.goto("/app/")
+    expect(page.get_by_role("heading", level=1)).to_have_text("پروژه‌ها")
+    context.close()

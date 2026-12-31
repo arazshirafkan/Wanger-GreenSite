@@ -1,6 +1,7 @@
 // The site plan and the climate chart. Both only draw values that the server supplied.
 
-import { h, moment, number, s, unit } from "./dom.js";
+import { t } from "./language.js";
+import { date, degrees, h, moment, number, quantity, s, unit } from "./dom.js";
 
 // On a phone, fewer drawing units keep the lettering readable.
 const narrow = () => window.innerWidth < 600;
@@ -81,7 +82,7 @@ export function climateChart(series) {
   const [width, height, left, right, top, bottom] = [narrow() ? 340 : 720, 240, 56, 16, 28, 30];
   const { values } = series;
   const known = values.filter((v) => v !== null);
-  if (!known.length) return h("p", {}, "No sample has a value.");
+  if (!known.length) return h("p", {}, t("No sample has a value."));
   let low = known.reduce((a, b) => Math.min(a, b));
   let high = known.reduce((a, b) => Math.max(a, b));
   if (low === high) [low, high] = [low - 1, high + 1];
@@ -108,9 +109,9 @@ export function climateChart(series) {
   });
   const hair = s("line", { class: "hair", y1: top, y2: height - bottom, visibility: "hidden" });
   const tip = h("div", { class: "tip", hidden: true });
-  const day = (i) => moment(sampleTime(series, i)).split(",")[0];
+  const day = (i) => date(sampleTime(series, i));
   const svg = s("svg", { viewBox: `0 0 ${width} ${height}`, role: "img",
-    "aria-label": `${series.name}: ${values.length} samples. The table below lists them.` },
+    "aria-label": t`${series.name}: ${values.length} samples. The table below lists them.` },
     lines, s("text", { x: 4, y: 14 }, unit(series.unit)),
     s("text", { x: left, y: height - 8 }, day(0)),
     values.length > 1
@@ -127,8 +128,8 @@ export function climateChart(series) {
     hair.setAttribute("x2", x(i));
     hair.setAttribute("visibility", "visible");
     tip.hidden = false;
-    tip.textContent = `${moment(sampleTime(series, i))}: ${values[i] === null ? "missing"
-      : `${number(values[i])} ${unit(series.unit)}`}`;
+    tip.textContent = `${moment(sampleTime(series, i))}: ${values[i] === null ? t("Missing")
+      : quantity({ magnitude: values[i], unit: series.unit })}`;
     const room = box.clientWidth - tip.offsetWidth;
     tip.style.left = `${Math.max(0, Math.min(room, (x(i) / width) * area.width - tip.offsetWidth / 2))}px`;
   });
@@ -149,7 +150,7 @@ export function onSky(azimuth, altitude, centre, radius) {
 /** The sun as seen from the site, with north at the top like on the plan. */
 export function sunDiagram(paths) {
   const [size, centre, radius] = [360, 180, 150];
-  const day = (d) => moment(`${d.day}T00:00Z`).split(",")[0];
+  const day = (d) => date(d.day);
   const sky = (p) => onSky(p.azimuth, p.altitude, centre, radius);
   const parts = [0, 30, 60].map((altitude) => {
     const r = (radius * (90 - altitude)) / 90;
@@ -189,7 +190,7 @@ export function sunDiagram(paths) {
   });
   const mark = s("circle", { class: "dot", r: 6, visibility: "hidden" });
   const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, role: "img",
-    "aria-label": "Path of the sun across the sky. The table below lists the hours." }, parts, names, mark);
+    "aria-label": t("Path of the sun across the sky. The table below lists the hours.") }, parts, names, mark);
   const tip = h("div", { class: "tip", hidden: true });
   const box = h("div", { class: "chart sun" }, svg, tip);
   svg.addEventListener("pointermove", (event) => {
@@ -203,8 +204,7 @@ export function sunDiagram(paths) {
     mark.setAttribute("cy", near[1]);
     mark.setAttribute("visibility", "visible");
     tip.hidden = false;
-    tip.textContent = `${moment(near[2].time)}: ${Math.round(near[2].altitude)}° high, ` +
-      `${Math.round(near[2].azimuth)}° from north`;
+    tip.textContent = `${moment(near[2].time)}: ${t`${degrees(near[2].altitude, 0)} high, ${degrees(near[2].azimuth, 0)} from north`}`;
   });
   svg.addEventListener("pointerleave", () => {
     mark.setAttribute("visibility", "hidden");
@@ -213,6 +213,6 @@ export function sunDiagram(paths) {
   const legend = h("p", { class: "row small" }, paths.days.map((d, index) => h("span", { class: "row" },
     s("svg", { class: "key sun", viewBox: "0 0 22 10", "aria-hidden": "true" },
       s("path", { class: `path d${index + 1}`, d: "M1 5H21" })),
-    d.points.length ? day(d) : `${day(d)}: the sun does not rise`)));
+    d.points.length ? day(d) : t`${day(d)}: the sun does not rise`)));
   return h("div", { class: "tight" }, legend, box);
 }

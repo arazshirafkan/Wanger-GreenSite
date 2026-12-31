@@ -30,7 +30,7 @@ body {
   flex-direction: column;
   background: var(--sheet);
   color: var(--ink);
-  font: 16px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font: 16px/1.5 system-ui, "Segoe UI", Roboto, Vazirmatn, Tahoma, "Helvetica Neue", Arial, sans-serif;
 }
 h1,
 h2,
@@ -66,6 +66,23 @@ dd,
 td,
 li {
   unicode-bidi: plaintext;
+  text-align: start;
+}
+[dir="rtl"] :is(h1, h2, h3, p, dt, dd, th, td, li, div.small) {
+  text-align: right;
+}
+[dir="rtl"] :is(a, span, strong, div.small) {
+  unicode-bidi: plaintext;
+}
+[dir="rtl"] .report :is(h1, h2, h3, h4, p, th, td, li) {
+  text-align: left;
+}
+/* Letters of Persian words are joined, so they cannot be moved closer. */
+[dir="rtl"] h1 {
+  letter-spacing: 0;
+}
+svg {
+  direction: ltr;
 }
 code {
   overflow-wrap: anywhere;
@@ -79,10 +96,10 @@ main:focus {
 }
 .skip {
   position: absolute;
-  left: -999px;
+  inset-inline-start: -999px;
 }
 .skip:focus {
-  left: 8px;
+  inset-inline-start: 8px;
   top: 8px;
   z-index: 9;
   background: var(--sheet);
@@ -111,12 +128,18 @@ main:focus {
   flex: 1;
   overflow-wrap: anywhere;
 }
-#trail a + a::before,
-#trail a + span::before {
-  content: "/";
-  display: inline-block;
+#trail [aria-hidden] {
   margin: 0 10px;
   opacity: 0.6;
+}
+#language {
+  color: #fff;
+  border-color: #ffffff80;
+  min-height: 36px;
+  padding: 4px 12px;
+}
+#language:hover {
+  background: #ffffff1f;
 }
 #version {
   font-size: 0.85rem;
@@ -183,7 +206,7 @@ footer {
 }
 .sections a {
   padding: 9px 12px;
-  border-left: 3px solid var(--rule);
+  border-inline-start: 3px solid var(--rule);
   text-decoration: none;
   color: var(--ink);
 }
@@ -322,7 +345,7 @@ details[open] > summary {
 
 /* Messages and labels */
 .problem {
-  border-left: 4px solid var(--bad);
+  border-inline-start: 4px solid var(--bad);
   background: var(--field);
   padding: 12px 16px;
 }
@@ -372,7 +395,7 @@ details[open] > summary {
 }
 #notice {
   position: fixed;
-  right: 20px;
+  inset-inline-end: 20px;
   bottom: 20px;
   max-width: min(420px, calc(100vw - 40px));
   z-index: 5;
@@ -395,9 +418,10 @@ table {
 }
 th,
 td {
-  text-align: left;
+  text-align: start;
   vertical-align: top;
-  padding: 9px 14px 9px 0;
+  padding-block: 9px;
+  padding-inline: 0 14px;
   border-bottom: 1px solid var(--rule);
 }
 thead th {
@@ -414,7 +438,8 @@ dl.facts {
 }
 dl.facts > * {
   margin: 0;
-  padding: 8px 12px 8px 0;
+  padding-block: 8px;
+  padding-inline: 0 12px;
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
@@ -595,7 +620,7 @@ svg text {
   overflow-wrap: break-word;
 }
 .report blockquote {
-  border-left: 4px solid var(--site);
+  border-inline-start: 4px solid var(--site);
   padding: 4px 14px;
 }
 
@@ -614,11 +639,11 @@ svg text {
     flex-basis: 100%;
   }
   #version {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .sections a {
     flex: none;
-    border-left: 0;
+    border-inline-start: 0;
     border-bottom: 3px solid var(--rule);
   }
   main {

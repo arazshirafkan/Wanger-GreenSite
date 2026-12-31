@@ -22,6 +22,12 @@ Then open <http://127.0.0.1:8000>. **Open a synthetic example** adds a project w
 | Site: Findings | Read what the rules derive, with the reason for each |
 | Site: Report | Read, print, or download the report |
 
+## Languages
+
+The interface is in English and Persian. It starts in the language of the browser, and the button at the top changes it. Persian pages read from right to left; numbers, units, and dates keep the Gregorian calendar and Latin digits, like the reports. Names and notes can use any script and are never translated.
+
+The texts are in `fa.js`. A test fails if a text or a code has no translation.
+
 ## Rules it follows
 
 - All calculations happen on the server. The plan is a picture; the stated area and perimeter are the calculated values.
@@ -33,7 +39,7 @@ Then open <http://127.0.0.1:8000>. **Open a synthetic example** adds a project w
 
 ## Limits
 
-- English only, like the reports. Names and notes can use any script, including right-to-left.
+- In Persian, reports, error messages, and most explanations that the server writes stay in English. The translation has not been reviewed by a building professional.
 - These need the command line or the API: files and processing steps of a source, interval or expanded uncertainty, and the height and position of a climate station.
 - There is no undo. Records other than projects, sites, and assumption reviews cannot be edited.
 - A project of more than 5 MB must be imported with the command line.
