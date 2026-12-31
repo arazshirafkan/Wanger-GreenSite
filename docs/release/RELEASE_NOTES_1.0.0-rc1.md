@@ -8,6 +8,7 @@
 - **Invalid stored records** no longer stop a report. They are named, left out of calculations, and kept in exports.
 - **Result history:** every execution is kept and shown as current, stale, or superseded. Comparison and findings use current results only.
 - **Synthetic label:** also for scenarios, assumptions, and site locations, and in every output.
+- The web interface is in English and **Persian**.
 - **Climate files** (EPW and CSV) can be imported, and a diagram shows the paths of the sun.
 - **Uncertainty** is propagated where inputs state it, including the position uncertainty of a boundary. Otherwise the result says why not.
 - **Sunrise and sunset** near polar day and night are found reliably, each with its own error bound.
@@ -70,5 +71,5 @@ uv run greensite demo --output reports/generated
 8. An import checks structure, labels, and boundary measures, but cannot calculate stored results again.
 9. Single records cannot be edited or deleted, apart from projects, sites, and assumption reviews.
 10. No energy, daylight, irradiation, PV yield, carbon, flood, ground, or zoning analysis. Requests return `blocked`.
-11. The web interface is in English only and has not been tested with users. A PDF can only be made by printing from the browser.
+11. In the Persian web interface, reports and most explanations of the server stay in English. The interface has not been tested with users. A PDF can only be made by printing from the browser.
 12. The build backend is not in `uv.lock`, and there is no project license yet.

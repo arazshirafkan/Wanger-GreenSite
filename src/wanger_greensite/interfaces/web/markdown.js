@@ -48,5 +48,5 @@ export function renderMarkdown(text) {
       out.push(h("p", {}, inline(take(/^(?!#|\||- |>|\d+\. ).*\S/).join(" "))));
     }
   }
-  return h("article", { class: "report" }, out);
+  return h("article", { class: "report", dir: "ltr", lang: "en" }, out);
 }

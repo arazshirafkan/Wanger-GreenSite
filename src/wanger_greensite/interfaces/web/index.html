@@ -9,19 +9,19 @@
     <script type="module" src="app.js"></script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main" data-text="Skip to content">Skip to content</a>
     <header class="top">
       <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28" />GreenSite</a>
       <nav id="trail" aria-label="You are here"></nav>
       <span id="version"></span>
+      <button type="button" id="language"></button>
     </header>
     <main id="main" tabindex="-1">
       <noscript>This interface needs JavaScript. The command line works without it.</noscript>
     </main>
-    <footer>
-      For early screening by one person on this computer. Results are not a survey, a design, or an
-      approval.
-    </footer>
+    <footer
+      data-text="For early screening by one person on this computer. Results are not a survey, a design, or an approval."
+    ></footer>
     <div id="notice" role="status" aria-live="polite"></div>
   </body>
 </html>

@@ -1,5 +1,7 @@
 // The only place that talks to the server. Records are plain JSON of docs/openapi.json.
 
+import { t } from "./language.js";
+
 const ROOT = "/api/v1";
 
 export class ApiError extends Error {
@@ -23,8 +25,8 @@ async function request(method, path, body) {
   } catch {
     throw new ApiError(0, {
       code: "unreachable",
-      message: "GreenSite does not answer.",
-      hint: "Check that 'greensite serve' is still running, then try again.",
+      message: t("GreenSite does not answer."),
+      hint: t("Check that 'greensite serve' is still running, then try again."),
     });
   }
   if (response.ok) return response;
@@ -34,7 +36,7 @@ async function request(method, path, body) {
   );
   throw new ApiError(
     response.status,
-    detail ?? { code: "http_error", message: `The request failed (${response.status}).` },
+    detail ?? { code: "http_error", message: t`The request failed (${response.status}).` },
   );
 }
 

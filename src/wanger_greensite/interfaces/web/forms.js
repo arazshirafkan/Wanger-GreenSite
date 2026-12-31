@@ -1,5 +1,6 @@
 // Forms from a list of fields. The server checks every value; the form shows what it says.
 
+import { t } from "./language.js";
 import { h, notify, problem, unit, words } from "./dom.js";
 
 let counter = 0;
@@ -12,28 +13,28 @@ function control(field, id) {
   switch (field.type) {
     case "area": {
       const node = h("textarea", { ...shared, rows: field.rows ?? 3, placeholder: field.example,
-        dir: field.code ? null : "auto", spellcheck: field.code ? "false" : null });
+        dir: field.code ? "ltr" : "auto", spellcheck: field.code ? "false" : null });
       node.value = value;
       return node;
     }
     case "choice":
       return h("select", shared,
-        field.required && field.value !== undefined ? null : option("", field.empty ?? "Choose"),
+        field.required && field.value !== undefined ? null : option("", field.empty ?? t("Choose")),
         field.options.map((o) => (Array.isArray(o) ? option(o[0], o[1], value) : option(o, words(o), value))));
     case "quantity":
       return h("div", { class: "pair" },
         h("input", { ...shared, inputmode: "decimal", value: value?.magnitude, autocomplete: "off" }),
         field.units.length > 1
-          ? h("select", { name: `${field.name}:unit`, "aria-label": `${field.label}: unit` },
-              field.units.map((u) => option(u, unit(u) || "ratio", value?.unit)))
+          ? h("select", { name: `${field.name}:unit`, "aria-label": t`${field.label}: unit` },
+              field.units.map((u) => option(u, unit(u) || t("Ratio"), value?.unit)))
           : h("input", { name: `${field.name}:unit`, value: field.units[0], readonly: true,
-              "aria-label": `${field.label}: unit` }));
+              "aria-label": t`${field.label}: unit` }));
     case "utc":
       return h("input", { ...shared, type: "datetime-local" });
     default:
       return h("input", { ...shared, type: field.type === "number" ? "text" : (field.type ?? "text"), value,
         accept: field.accept, placeholder: field.example, autocomplete: "off",
-        dir: field.type ? null : "auto", inputmode: field.type === "number" ? "decimal" : null });
+        dir: field.type ? "ltr" : "auto", inputmode: field.type === "number" ? "decimal" : null });
   }
 }
 
@@ -67,7 +68,7 @@ function invalid(message, name) {
 
 export function parseNumber(text, label) {
   const value = Number(text.trim().replace(",", "."));
-  if (!text.trim() || !Number.isFinite(value)) throw invalid(`${label}: enter a number.`);
+  if (!text.trim() || !Number.isFinite(value)) throw invalid(t`${label}: enter a number.`);
   return value;
 }
 
@@ -120,7 +121,7 @@ export function form(fields, label, submit, extra = []) {
     const missing = [...node.querySelectorAll("[required]")].find((i) => !i.value.trim());
     if (missing) {
       const name = node.querySelector(`label[for="${missing.id}"]`)?.textContent;
-      return refuse(invalid(`${name}: this field is needed.`), missing);
+      return refuse(invalid(t`${name}: this field is needed.`), missing);
     }
     button.disabled = true;
     try {
@@ -155,26 +156,25 @@ export function changes(before, after) {
 
 export async function saveChanges(before, after, send, reload) {
   const changed = changes(before, after);
-  if (!Object.keys(changed).length) return notify("Nothing has changed.");
+  if (!Object.keys(changed).length) return notify(t("Nothing has changed."));
   try {
     await send({ ...changed, expected_version: before.version });
   } catch (error) {
     if (error.code === "version_conflict") {
-      error.hint = "Someone changed the same field after you opened this page. Copy what you " +
-        "typed if you need it, reload the page, and decide which value is right.";
+      error.hint = t("Someone changed the same field after you opened this page. Copy what you typed if you need it, reload the page, and decide which value is right.");
     }
     throw error;
   }
-  notify("Saved.");
+  notify(t("Saved."));
   await reload();
 }
 
 // Fields that several forms share
 
 export const evidenceField = (evidence, name = "evidence_ids", value = []) => ({
-  name, type: "checks", label: "Sources", value,
-  options: evidence.map((e) => [e.id, e.source_name + (e.synthetic ? " (synthetic)" : "")]),
-  none: "No source is registered yet. Add one on the project page.",
+  name, type: "checks", label: t("Sources"), value,
+  options: evidence.map((e) => [e.id, e.source_name + (e.synthetic ? t(" (synthetic)") : "")]),
+  none: t("No source is registered yet. Add one on the project page."),
 });
 
 export const standard = (value) => (value ? { kind: "standard", value } : { kind: "not_stated" });
