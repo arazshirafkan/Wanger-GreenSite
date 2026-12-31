@@ -1,4 +1,4 @@
-import { fixed, known, rtl, t } from "./language.js";
+import { fixed, known, rtl, server, t } from "./language.js";
 
 // Small helpers for building the page. All text goes in as text, never as markup.
 
@@ -80,7 +80,7 @@ export function shown(value) {
   if (value === null || value === undefined) return t("Not available");
   if (typeof value === "string") return moment(value);
   if ("magnitude" in value) return quantity(value);
-  return h("span", { class: "soft" }, t`Unknown: ${value.explanation || words(value.reason)}`);
+  return h("span", { class: "soft" }, t`Unknown: ${server(value.explanation) || words(value.reason)}`);
 }
 
 export function uncertainty(value) {
@@ -91,7 +91,7 @@ export function uncertainty(value) {
       return fixed(`±${quantity(value.half_width)} (k = ${number(value.coverage_factor)})`);
     case "interval":
       return [t`${quantity(value.lower)} to ${quantity(value.upper)}`,
-        h("div", { class: "soft small" }, value.meaning)];
+        h("div", { class: "soft small" }, server(value.meaning))];
     case "method_error_bound":
       return t`Method error up to ${quantity(value.half_width)}`;
     case "not_propagated":
@@ -122,16 +122,16 @@ export function invalidBanner(records) {
   if (!records.length) return null;
   return h("div", { class: "problem" },
     h("strong", {}, t("Some stored records are not valid and are left out.")),
-    h("ul", {}, records.map((r) => h("li", {}, `${words(r.record_type)} ${r.id}: ${r.reason}`))));
+    h("ul", {}, records.map((r) => h("li", {}, `${words(r.record_type)} ${r.id}: ${server(r.reason)}`))));
 }
 
 export function problem(error) {
   return h("div", { class: "problem", role: "alert" },
-    h("strong", {}, error.message),
-    error.hint ? h("p", {}, error.hint) : null,
+    h("strong", {}, server(error.message)),
+    error.hint ? h("p", {}, server(error.hint)) : null,
     error.fields?.length
       ? h("ul", {}, error.fields.map((f) =>
-          h("li", {}, `${words(f.field.replace(/^(body|query|path)\./, ""))}: ${f.message}`)))
+          h("li", {}, `${words(f.field.replace(/^(body|query|path)\./, ""))}: ${server(f.message)}`)))
       : null);
 }
 

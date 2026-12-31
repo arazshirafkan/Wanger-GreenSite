@@ -1,11 +1,17 @@
 """Every text of the web interface has a Persian translation."""
 
+import ast
 import json
 import re
+import time
 from pathlib import Path
 
-from wanger_greensite.analysis.registry import default_engines
+import pytest
+
+import wanger_greensite
+from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES, default_engines
 from wanger_greensite.interfaces import web
+from wanger_greensite.reporting import persian
 
 WEB = Path(web.__file__).parent
 STRING = r'"((?:[^"\\]|\\.)*)"'
@@ -46,11 +52,6 @@ def translations() -> dict[str, str]:
     return texts
 
 
-def words(code: str) -> str:
-    text = code.replace("_", " ").replace("-", " ")
-    return text[:1].upper() + text[1:]
-
-
 def test_every_text_is_translated_with_the_same_places() -> None:
     known = translations()
     used = used_texts()
@@ -64,12 +65,137 @@ def test_every_text_is_translated_with_the_same_places() -> None:
 def test_codes_and_methods_of_the_server_are_translated() -> None:
     schemas = json.loads(Path("docs/openapi.json").read_text("utf-8"))["components"]["schemas"]
     needed = {
-        words(code)
+        code
         for name, schema in schemas.items()
         if name != "Unit"
         for code in schema.get("enum", ())
     }
+    needed |= set(UNSUPPORTED_ANALYSES)
     for engine in default_engines():
-        needed.add(engine.method.name)
-        needed |= {words(output.indicator) for output in engine.method.outputs}
-    assert needed - translations().keys() == set()
+        needed |= {engine.method.id, engine.method.name}
+        needed |= {output.indicator for output in engine.method.outputs}
+    assert [code for code in sorted(needed) if persian.code(code) is None] == []
+
+
+# Texts that no person reads in Persian: log lines, stored processing steps, and names.
+NOT_SHOWN = {
+    "Hourly values of a typical year, dated with a nominal year",
+    "{0}. Mean of the 24 hourly values from 01:00 to 24:00 of each day",
+    "DATA PERIODS",
+    "EPSG dataset",
+    "Analysis method %s failed",
+    "Read column '{0}' of a CSV file",
+    "{0}. SHA-256 of the file as UTF-8 text: {1}",
+    ". {0} absent times became missing samples",
+    "wanger-greensite {0}",
+    "Read from an EPW file. Source stated there: {0}",
+    # Parts of longer texts, which are translated as a whole.
+    "The sun stays below the horizon",
+    "The sun stays above the horizon",
+    "No {0}. {1} {2} solar noon.",
+    "is synthetic, not real site data",
+    "has no stated classification",
+    "is assumed",
+    "Have a licensed surveyor confirm the boundary. ",
+}
+
+
+def server_texts() -> set[str]:
+    """Return the texts with several words in the source. An inserted value becomes {n}."""
+    found: set[str] = set()
+    root = Path(wanger_greensite.__file__).parent
+    for path in root.rglob("*.py"):
+        name = path.relative_to(root).as_posix()
+        if name.startswith("infrastructure/") or name in (
+            "interfaces/api.py",
+            "interfaces/cli.py",
+            "interfaces/demo.py",
+            "reporting/markdown.py",
+        ):
+            continue
+        skipped: set[int] = set()
+        tree = ast.parse(path.read_text("utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef) and node.body:
+                skipped.add(id(getattr(node.body[0], "value", None)))
+            if isinstance(node, ast.keyword) and name in (
+                "interfaces/schemas.py",
+                "interfaces/views.py",
+            ):
+                skipped |= {id(node.value)} if node.arg in ("description", "pattern") else set()
+            if isinstance(node, ast.JoinedStr):
+                skipped |= {id(part) for part in ast.walk(node) if part is not node}
+        for node in ast.walk(tree):
+            text = ""
+            if id(node) in skipped:
+                continue
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                text = node.value
+            elif isinstance(node, ast.JoinedStr):
+                count = 0
+                for part in node.values:
+                    if isinstance(part, ast.Constant):
+                        text += str(part.value)
+                    else:
+                        text += f"{{{count}}}"
+                        count += 1
+            if re.search(r"[A-Za-z]{2,} [a-zA-Z{(]", text):
+                found.add(text)
+    return found
+
+
+def catalogue() -> dict[str, dict[str, str]]:
+    texts: dict[str, dict[str, str]] = json.loads(
+        Path(persian.__file__).with_name("fa.json").read_text("utf-8")
+    )
+    return texts
+
+
+def test_every_text_of_the_server_is_translated() -> None:
+    texts = catalogue()["texts"]
+    found = server_texts()
+    assert len(found) > 400
+    assert found - texts.keys() - NOT_SHOWN == set()
+    assert NOT_SHOWN <= found
+    for group in ("texts", "report"):
+        for text, translation in catalogue()[group].items():
+            places = sorted(re.findall(r"\{(\d)\*?\}", translation))
+            assert sorted(re.findall(r"\{(\d)\}", text)) == places, text
+
+
+def visible(text: str) -> str:
+    return re.sub("[\u2066-\u2069]", "", text)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Observation supplied.", "مشاهده موجود است."),
+        ("Boundary revision 3", "بازنگری 3 مرز"),
+        ("climate_series: Observation supplied.", "سری اقلیمی: مشاهده موجود است."),
+        ("Boundary revision 1 is synthetic, not real site data.", "بازنگری 1 مرز ساختگی است"),
+        # A name keeps its wording, even if it is also a code or a sentence.
+        ("Scenario 'survey' has no results.", "گزینهٔ «survey» نتیجه‌ای ندارد."),
+        (
+            "Two elevation values disagree: 1 m and 2 m. At least one uncertainty is not stated.",
+            "2 m. دست‌کم یک عدم قطعیت ذکر نشده است.",
+        ),
+        (
+            "Verify this high-impact assumption (unreviewed, confidence low): Level. Really.",
+            "(بررسی‌نشده، اطمینان کم): Level. Really.",
+        ),
+        # An unknown sentence stays, and the others are still translated.
+        ("A new sentence. The boundary has changed.", "A new sentence. مرز تغییر کرده است."),
+        ("Nothing known here", "Nothing known here"),
+        ("", ""),
+    ],
+)
+def test_texts_with_inserted_values(text: str, expected: str) -> None:
+    assert expected in visible(persian.translate(text))
+
+
+def test_long_texts_are_translated_quickly() -> None:
+    name = "' has more floor area than '" * 2000 + ". a: " * 500
+    start = time.perf_counter()
+    assert name[:20] in persian.translate(f"Scenario '{name}' has no results.")
+    assert time.perf_counter() - start < 5

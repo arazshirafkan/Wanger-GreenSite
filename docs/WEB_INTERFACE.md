@@ -26,7 +26,9 @@ Then open <http://127.0.0.1:8000>. **Open a synthetic example** adds a project w
 
 The interface is in English and Persian. It starts in the language of the browser, and the button at the top changes it. Persian pages read from right to left; numbers, units, and dates keep the Gregorian calendar and Latin digits, like the reports. Names and notes can use any script and are never translated.
 
-The texts are in `fa.js`. A test fails if a text or a code has no translation.
+The report has the language of the page. The JSON report, the export, and the API stay in English, so there is one wording of record; what the server wrote is translated for reading.
+
+The texts of the pages are in `fa.js`, and those of the server and the report in `reporting/fa.json`. A test fails if a text or a code has no translation.
 
 ## Rules it follows
 
@@ -39,7 +41,7 @@ The texts are in `fa.js`. A test fails if a text or a code has no translation.
 
 ## Limits
 
-- In Persian, reports, error messages, and most explanations that the server writes stay in English. The translation has not been reviewed by a building professional.
+- The Persian translation has not been reviewed by a building professional. Messages about a malformed request can still be in English.
 - A source file is described, not kept: the browser calculates its checksum and only sends its name, type, size, and checksum.
 - There is no undo. Records other than projects, sites, and assumption reviews cannot be edited.
 - A project of more than 5 MB must be imported with the command line.

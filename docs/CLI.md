@@ -20,7 +20,7 @@ Every command works directly on the local database. No server is needed. `--data
 | `greensite history` | List executions and whether they are still valid |
 | `greensite run` | Show one run with its results |
 | `greensite compare` | Compare scenarios; the first is the baseline |
-| `greensite report` | Write a report as Markdown or JSON |
+| `greensite report` | Write a report as Markdown (`--language en` or `fa`) or JSON |
 
 Records are printed as JSON, so their `id` can be used in the next command. Errors go to standard error with exit status 1. An existing output file is replaced only with `--force`.
 
