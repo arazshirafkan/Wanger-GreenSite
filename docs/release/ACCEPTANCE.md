@@ -35,9 +35,10 @@
 | Independent numerical comparison | Met | [SCIENTIFIC_VALIDATION](../SCIENTIFIC_VALIDATION.md) |
 | CI on the final commit | See the checks of the pull request | A document cannot state the result of its own commit |
 | Independent expert review | **Blocked** | Needs a qualified person outside the implementation |
-| Decision on ADRs 0003 to 0008 | **Blocked** | Only the owner can decide. See [SUMMARY](../decisions/SUMMARY.md). |
+| Decision on ADRs 0003 to 0009 | **Blocked** | Only the owner can decide. See [SUMMARY](../decisions/SUMMARY.md). |
 | License | **Blocked** | Owner decision and legal review |
 | Session links in public commit messages | **Blocked** | Removal needs a rewrite of public history. See [SECURITY](../SECURITY.md). |
 | Safe network use | **Blocked** | Authentication and hosting are outside the authorized scope |
-| Graphical interface, PDF | Deferred | Separate product decision |
+| Graphical interface | Met for one user on one computer; not tested with users | `test_a_person_can_take_a_site_from_nothing_to_a_report` |
+| PDF | Deferred | Printing from the browser is possible |
 | Agreement with real sites | **Blocked** | No real data is available or permitted |

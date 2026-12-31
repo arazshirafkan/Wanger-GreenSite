@@ -9,6 +9,7 @@ from starlette.testclient import TestClient
 
 from wanger_greensite.bootstrap import Services
 from wanger_greensite.infrastructure.settings import Settings
+from wanger_greensite.interfaces import web
 from wanger_greensite.interfaces.api import create_app
 
 API = "/api/v1"
@@ -366,3 +367,44 @@ def test_published_contract_is_up_to_date(client: TestClient) -> None:
     """A change of the public API must be visible in review."""
     published = json.loads((Path(__file__).parents[2] / "docs/openapi.json").read_text())
     assert client.get("/openapi.json").json() == published, "Run scripts/write_openapi.py"
+
+
+def test_web_interface_is_served_with_a_strict_policy(client: TestClient) -> None:
+    page = client.get("/")
+    assert page.url.path == "/app/"
+    policy = page.headers["content-security-policy"]
+    assert "default-src 'none'" in policy and "unsafe" not in policy and "http" not in policy
+    folder = Path(web.__file__).parent
+    for file in folder.iterdir():
+        if file.suffix not in web.TYPES:
+            continue
+        response = client.get(f"/app/{file.name}")
+        assert response.content == file.read_bytes()
+        assert response.headers["content-type"].startswith(web.TYPES[file.suffix])
+        text = file.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")
+        # Nothing from other servers, and no way to turn text into markup.
+        for banned in ("http://", "https://", "innerHTML", "insertAdjacentHTML", "document.write"):
+            assert banned not in text, (file.name, banned)
+    for name in ("__init__.py", "missing.js", "../api.py", "%2e%2e/api.py", "..%2fapi.py"):
+        assert client.get(f"/app/{name}").status_code == 404, name
+
+
+def test_only_the_own_page_may_change_records(services: Services) -> None:
+    app = create_app(Settings(cors_origins=("http://localhost:3000",)), services)
+    with TestClient(app, base_url="http://localhost") as client:
+        for origin, status in (
+            ("https://example.org", 403),
+            ("null", 403),
+            ("http://localhost:9999", 403),
+            ("http://localhost", 201),
+            ("http://localhost:3000", 201),
+        ):
+            answer = client.post("/api/v1/projects/demo", headers={"Origin": origin})
+            assert answer.status_code == status, origin
+        assert client.get("/api/v1/projects").json()["total"] == 2
+
+
+def test_demo_project_is_synthetic(client: TestClient) -> None:
+    site = post(client, "/projects/demo", None)
+    report = client.get(f"/api/v1/sites/{site['id']}/report").json()
+    assert report["contains_synthetic_data"] is True

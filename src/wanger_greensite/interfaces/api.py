@@ -35,6 +35,8 @@ from wanger_greensite.domain.geometry import (
 from wanger_greensite.infrastructure.database import is_ready
 from wanger_greensite.infrastructure.settings import Settings, load_settings
 from wanger_greensite.interfaces import schemas, views
+from wanger_greensite.interfaces.demo import create_demo
+from wanger_greensite.interfaces.web import add_web
 from wanger_greensite.reporting.markdown import render_markdown
 from wanger_greensite.reporting.model import ProjectExport, SiteReport
 from wanger_greensite.shared.serialization import to_jsonable
@@ -46,6 +48,26 @@ LOCAL_HOSTS = ["127.0.0.1", "localhost"]
 Limit = Annotated[int, Query(ge=1, le=200)]
 Id = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 Offset = Annotated[int, Query(ge=0, le=1_000_000)]
+
+
+class OriginMiddleware:
+    """Refuses changes that a page of another website asks for through this browser."""
+
+    def __init__(self, app: ASGIApp, allowed: tuple[str, ...]) -> None:
+        self.app = app
+        self.allowed = allowed
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
+            headers = dict(scope["headers"])
+            origin = headers.get(b"origin", b"").decode("latin-1")
+            own = f"{scope['scheme']}://{headers.get(b'host', b'').decode('latin-1')}"
+            if origin and origin != own and origin not in self.allowed:
+                await _error(403, "foreign_origin", "Another website may not change records.")(
+                    scope, receive, send
+                )
+                return
+        await self.app(scope, receive, send)
 
 
 class BodyLimitMiddleware:
@@ -107,6 +129,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         redoc_url=None,
     )
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_middleware(OriginMiddleware, allowed=settings.cors_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     if settings.cors_origins:
         app.add_middleware(
@@ -117,6 +140,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         )
     _add_error_handlers(app)
     app.include_router(_routes(services), prefix="/api/v1")
+    add_web(app)
     return app
 
 
@@ -209,6 +233,11 @@ def _routes(s: Services) -> APIRouter:
     def import_project(body: ProjectExport) -> views.ProjectView:
         """Import a document from the project export. It keeps its identifiers."""
         return views.ProjectView.of(s.transfer.import_project(body))
+
+    @r.post("/projects/demo", status_code=201, tags=["projects"])
+    def create_demo_project() -> views.SiteView:
+        """Add an example project. All of its data is SYNTHETIC. Returns its site."""
+        return views.SiteView.of(s.sites.get(create_demo(s)))
 
     @r.get("/projects/{project_id}/export", tags=["reports"])
     def export_project(project_id: Id) -> ProjectExport:

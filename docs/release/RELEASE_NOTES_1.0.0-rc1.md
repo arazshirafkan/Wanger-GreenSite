@@ -69,5 +69,5 @@ uv run greensite demo --output reports/generated
 8. An import checks structure, labels, and boundary measures, but cannot calculate stored results again.
 9. Single records cannot be edited or deleted, apart from projects, sites, and assumption reviews.
 10. No energy, daylight, irradiation, PV yield, carbon, flood, ground, or zoning analysis. Requests return `blocked`.
-11. No graphical interface or PDF.
+11. The web interface is in English only and has not been tested with users. A PDF can only be made by printing from the browser.
 12. The build backend is not in `uv.lock`, and there is no project license yet.

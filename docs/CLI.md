@@ -7,7 +7,7 @@ Every command works directly on the local database. No server is needed. `--data
 | Command | Purpose |
 | --- | --- |
 | `greensite init` | Create the database, or update its schema (`migrate` does the same) |
-| `greensite serve` | Run the API on this computer only |
+| `greensite serve` | Run the web interface and the API on this computer only |
 | `greensite demo` | Write example reports from synthetic data |
 | `greensite project create`, `list`, `delete`, `export`, `import` | Manage projects |
 | `greensite site add`, `list` | Manage sites |

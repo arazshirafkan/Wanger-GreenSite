@@ -86,7 +86,7 @@ CLI, API, and UI are delivery mechanisms. They call application use cases and mu
 | `reporting` | Report contract and Markdown rendering | `domain` |
 | `adapters` | pyproj and Shapely processing; GeoJSON | `domain`, `ports` |
 | `infrastructure` | Database, migrations, settings | any inner layer |
-| `interfaces` | HTTP API, command line, demo | any layer |
+| `interfaces` | HTTP API, web interface, command line, demo | any layer |
 | `bootstrap.py` | Connects use cases to adapters | any layer |
 
 `tests/unit/test_architecture.py` enforces the import rules for the first six packages.

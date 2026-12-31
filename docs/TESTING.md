@@ -13,6 +13,7 @@ uv run pytest tests/reference      # methods against independent references
 | --- | --- | --- |
 | Unit | Rules and edge cases behave as designed | That the rules are right for users |
 | Integration | The parts work together on a real database | Behavior under load |
+| Browser | A person can complete the workflow in the web interface | That people understand it |
 | Reference | Methods agree with independent calculations | Fitness for professional use |
 
 ## PostgreSQL
@@ -25,6 +26,17 @@ GREENSITE_TEST_POSTGRES_URL=postgresql+psycopg://user@localhost/scratch \
 ```
 
 CI runs them with PostgreSQL 16 on every supported Python version.
+
+## Web interface
+
+These tests need Playwright and Chromium, and are skipped without Playwright.
+
+```bash
+uv run --with playwright playwright install chromium
+uv run --with playwright pytest tests/browser
+```
+
+`GREENSITE_TEST_CHROMIUM` names another Chromium, and `GREENSITE_TEST_PICTURES` a folder for a picture of each page.
 
 ## Special files
 
@@ -40,6 +52,7 @@ CI runs them with PostgreSQL 16 on every supported Python version.
 
 - Random input tests use fixed seeds and a few hundred requests. There is no continuous fuzzing.
 - No load tests with many users.
-- No tests on Windows or macOS.
+- No tests on Windows or macOS, or in browsers other than Chromium.
+- No test with a screen reader.
 - No comparison with surveyed boundaries.
 - No coverage threshold.

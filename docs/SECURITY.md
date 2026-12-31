@@ -8,12 +8,13 @@ The person who runs GreenSite is trusted. The files that they import, and web pa
 
 | Threat | Protection | Remaining risk |
 | --- | --- | --- |
-| A web page calls the local API | Loopback only, `Host` check, no cross-origin access by default, JSON content type required | Another program on the computer can still call it |
+| A web page calls the local API | Loopback only, `Host` check, and changes from another origin are refused | Another program on the computer can still call it |
 | Someone on the network calls it | `serve` cannot bind to another address | A proxy or tunnel removes this protection |
 | Harmful GeoJSON, JSON, or project export | 5 MB limit, 10,000 vertices, 20,000 samples, strict schemas, no unsafe deserialization, domain rules checked again on import | An import can hold plausible but false records |
 | Path traversal | The API never reads or writes a path from a request. Identifiers allow only letters, digits, `-`, and `_`. | CLI paths are the user's own and have the user's rights |
 | SQL injection | Bound parameters only | None known |
 | Text that acts as Markdown or HTML in a report | Escaped | Some viewers turn plain addresses into links |
+| Text that acts as code in the web interface | Text is inserted only as text, and the content security policy allows only the scripts that GreenSite serves | None known |
 | Links in source references | Stored as text and never opened | A reader may open them |
 | Secrets in logs or errors | Database passwords are hidden, SQL parameters are left out, and unexpected errors return no details | The log of an unexpected error has a stack trace |
 | Lost or mixed updates | One transaction for each use case, and version checks | See `docs/ARCHITECTURE.md` |

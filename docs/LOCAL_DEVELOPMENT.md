@@ -33,7 +33,7 @@ Tests run against the installed package, so run the setup command first. `uv bui
 ```bash
 uv run greensite init                               # create or update the database
 uv run greensite demo --output reports/generated    # a SYNTHETIC project, analyses, and reports
-uv run greensite serve --port 8000                  # API on this computer
+uv run greensite serve --port 8000                  # web interface and API
 ```
 
 | Variable | Default | Meaning |
