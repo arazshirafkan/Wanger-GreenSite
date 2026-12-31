@@ -35,6 +35,8 @@ Every material input/result must be classified as one of:
 
 These labels must survive normalization, calculation, storage, and reporting.
 
+A calculated value is classified from its inputs, as defined in ADR 0005. It is never measured or observed.
+
 ## Quality and uncertainty
 
 Quality flags should communicate relevant limitations such as missing, stale, low-resolution, interpolated, extrapolated, conflicting, or unverified data.

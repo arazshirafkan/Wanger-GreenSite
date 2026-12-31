@@ -39,13 +39,14 @@ jobs:
       - name: Check formatting
         run: uv run ruff format --check .
 
+      - name: Check types
+        run: uv run mypy
+
       - name: Run tests
         run: uv run pytest
 
       - name: Build source distribution and wheel
         run: uv build
 
-      - name: Import the built wheel in a clean environment
-        run: >-
-          uv run --isolated --no-project --with dist/*.whl
-          python -c "import wanger_greensite; print(wanger_greensite.__version__)"
+      - name: Run the demo workflow from the built wheel in a clean environment
+        run: uv run --isolated --no-project --with dist/*.whl greensite demo --output demo

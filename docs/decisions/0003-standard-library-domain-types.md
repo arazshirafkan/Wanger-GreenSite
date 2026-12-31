@@ -1,8 +1,8 @@
-# ADR 0002: Standard-Library Types in the Domain Core
+# ADR 0003: Standard-Library Types in the Domain Core
 
-- **Status:** Proposed. Not accepted; do not implement as settled.
+- **Status:** Accepted for V1 under the owner's delegated implementation authority (V1 build instruction, 2026-12-31). Open to owner review.
 - **Date:** 2026-12-31
-- **Decision owners:** Wanger GreenSite project owner (decision pending).
+- **Decision owners:** Wanger GreenSite project owner (delegated for V1).
 
 ## Context
 

@@ -20,11 +20,27 @@ uv sync --locked --extra dev
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+uv run mypy
 uv run pytest
 uv build
 ```
 
 Tests run against the installed package, so run the setup command first. `uv build` writes to `dist/`, which is not committed.
+
+## Running
+
+```bash
+uv run greensite serve --port 8000
+uv run greensite migrate
+uv run greensite demo --output reports/generated
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GREENSITE_DATABASE_URL` | `sqlite:///data/local/greensite.db` | SQLAlchemy URL. PostgreSQL needs a separately installed driver such as psycopg. |
+| `GREENSITE_CORS_ORIGINS` | empty | Comma-separated browser origins that may call the API. `*` is refused. |
+
+`data/local/` and `reports/generated/` are not committed. `serve` updates the database schema at startup.
 
 ## Environment and data
 
@@ -37,3 +53,22 @@ After editing dependencies in `pyproject.toml`, run `uv lock` and commit `pyproj
 `uv.lock` does not cover the build backend: `uv build` resolves `hatchling` from the range in `[build-system]`.
 
 Explain the reason, license, and impact of each new runtime dependency in the pull request.
+
+### Direct dependencies
+
+Licenses are from PyPI metadata on 2026-12-31. This is an inventory, not legal advice.
+
+| Package | License | Why |
+| --- | --- | --- |
+| pyproj | MIT | CRS handling and geodesic measures |
+| Shapely | BSD-3-Clause; bundles GEOS (LGPL-2.1) | Polygon validity and shape |
+| Pydantic | MIT | Request validation and JSON conversion |
+| FastAPI | MIT | HTTP API |
+| Uvicorn | BSD-3-Clause | Local server |
+| SQLAlchemy | MIT | Database access |
+| Alembic | MIT | Schema migrations |
+| tzdata | Apache-2.0 | Time zones on systems without them |
+| pytest, mypy, Ruff | MIT | Development only |
+| httpx2 | BSD-3-Clause AND MIT | Development only: API tests |
+
+Transitive licenses have not been fully reviewed. certifi, which pyproj needs, is MPL-2.0.

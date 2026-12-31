@@ -5,44 +5,46 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 ## Phase 0 — Repository and engineering foundation
 
 - [x] Establish product, architecture, safety, data, and agent contracts.
-- [ ] Establish Python package, quality tooling, and minimal CI.
-- [ ] Agree on the first domain model and validation strategy.
-- [ ] Review initial dependencies and licenses.
+- [x] Establish Python package, quality tooling, and minimal CI.
+- [x] Define the first domain model and validation strategy (ADRs 0003 to 0005; open to owner review).
+- [x] Review initial dependencies and licenses (`docs/LOCAL_DEVELOPMENT.md`).
 
 **Exit gate:** clean CI, documented domain boundaries, reproducible local setup, and an agreed first vertical slice.
 
 ## Phase 1 — Site and evidence foundation
 
-- [ ] Site/project domain model.
-- [ ] Geometry and coordinate-reference validation.
-- [ ] Evidence/provenance model.
-- [ ] Explicit units, quality flags, and missing-data representation.
-- [ ] Deterministic fixtures and boundary tests.
+- [x] Site/project domain model.
+- [x] Geometry and coordinate-reference validation.
+- [x] Evidence/provenance model.
+- [x] Explicit units, quality flags, and missing-data representation.
+- [x] Deterministic fixtures and boundary tests.
 
 **Exit gate:** a site and its evidence can be represented and validated without relying on a live provider.
 
 ## Phase 2 — First verified site indicators
 
 - [ ] Select one or two indicators with accessible, documented source data.
-- [ ] Define calculation method, input requirements, limitations, and tolerances.
+- [x] Define calculation method, input requirements, limitations, and tolerances for the V1 methods.
 - [ ] Implement provider adapter(s) behind interfaces.
-- [ ] Build repeatable reference tests and compare against trusted references.
-- [ ] Produce a transparent result record.
+- [x] Build repeatable reference tests and compare against trusted references.
+- [x] Produce a transparent result record.
+- [ ] Obtain independent review of the V1 methods. **This gate is open: nobody outside the implementation has reviewed them.**
 
 **Exit gate:** independent review supports the stated method and its bounded use. If validation is unavailable, the indicator remains experimental.
 
 ## Phase 3 — Preliminary scenario comparison
 
-- [ ] Define a constrained scenario input format.
-- [ ] Compare only metrics with defensible methods and sufficient inputs.
-- [ ] Make assumptions and trade-offs visible.
-- [ ] Prevent unsupported ranking or false precision.
+- [x] Define a constrained scenario input format.
+- [x] Compare only metrics with defensible methods and sufficient inputs.
+- [x] Make assumptions and trade-offs visible.
+- [x] Prevent unsupported ranking or false precision.
+- [ ] Confirm with a reviewer that scenario differences are reproducible and understandable.
 
 **Exit gate:** a reviewer can reproduce and understand why scenarios differ.
 
 ## Phase 4 — Report and workflow usability
 
-- [ ] Generate a report with sources, dates, methods, assumptions, uncertainty, and limitations.
+- [x] Generate a report with sources, dates, methods, assumptions, uncertainty, and limitations.
 - [ ] Add a minimal user workflow after domain and report contracts stabilize.
 - [ ] Conduct usability tests with target users.
 

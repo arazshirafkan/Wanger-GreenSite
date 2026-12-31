@@ -1,8 +1,8 @@
-# ADR 0003: pyproj and Shapely Behind a Verification Port
+# ADR 0004: pyproj and Shapely Behind a Verification Port
 
-- **Status:** Proposed. Not accepted; do not implement as settled.
+- **Status:** Accepted for V1 under the owner's delegated implementation authority (V1 build instruction, 2026-12-31). Open to owner review.
 - **Date:** 2026-12-31
-- **Decision owners:** Wanger GreenSite project owner (decision pending).
+- **Decision owners:** Wanger GreenSite project owner (delegated for V1).
 
 ## Context
 
@@ -22,6 +22,7 @@ Option 3, added only with the boundary slice. The domain stores plain coordinate
 ## Consequences
 
 - Domain tests run without geospatial libraries.
+- Boundaries on datums whose best transformation needs an uninstalled grid (for example EPSG:27700) can be analysed but not exported as WGS 84 GeoJSON.
 - The runtime installation grows by about 100 MB, mostly NumPy and PROJ data.
 - GEOS is LGPL-2.1 and certifi is MPL-2.0; review their terms before distributing a bundled application.
 

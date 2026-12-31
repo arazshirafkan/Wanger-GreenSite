@@ -4,7 +4,7 @@
 
 Wanger GreenSite is an early-stage platform concept for evaluating a building site before design decisions become expensive. Its first product slice is a traceable site-feasibility workflow: collect site inputs, attach environmental evidence, evaluate clearly bounded indicators, compare preliminary design scenarios, and produce a report that exposes its assumptions and uncertainty.
 
-> **Project status:** foundation / pre-MVP. This repository does not yet provide validated engineering outputs and must not be used to approve a site, building design, construction method, or regulatory compliance.
+> **Project status:** first working version (V1), not independently reviewed. Its outputs are for early screening and must not be used to approve a site, building design, construction method, or regulatory compliance.
 
 ## Product principles
 
@@ -30,23 +30,49 @@ The first milestone is **Site Feasibility Foundation**:
 
 The first milestone is not a full BIM authoring tool, structural design system, permitting authority, live building-management platform, or universal building simulator.
 
+## What works today
+
+- **Records:** projects, sites, boundary revisions, evidence, observations, assumptions, climate series, scenarios, and decisions.
+- **Boundaries:** GeoJSON import and export, geometry checks, explicit CRS handling, and geodesic area and perimeter.
+- **Analysis:** eight deterministic methods for site geometry, boundary orientation, solar geometry, supplied climate series, and simple massing. See `docs/ANALYSIS_METHODS.md`.
+- **Comparison:** scenarios side by side, refusing incompatible results, with optional scores from weights you state.
+- **Decision support and reports:** rule-based findings with their basis, and JSON and Markdown reports.
+- **Interfaces:** a local HTTP API and a small command line tool.
+
+GreenSite does **not** calculate energy demand, daylight, irradiation, PV yield, embodied carbon, flood risk, ground conditions, or zoning compliance. Requests for these return an explicit blocked state. No external service is connected, and there is no graphical interface.
+
+## Quick start
+
+```bash
+uv sync --locked --extra dev
+uv run greensite demo    # writes a SYNTHETIC example report to reports/generated/
+uv run greensite serve   # API documentation at http://127.0.0.1:8000/docs
+```
+
 ## Repository map
 
 - `CLAUDE.md` — project-specific instructions for Claude Code.
 - `AGENTS.md` — shared agent and contributor operating contract.
 - `docs/PRODUCT.md` — product definition and initial user/problem scope.
-- `docs/ARCHITECTURE.md` — proposed architecture and boundaries.
+- `docs/ARCHITECTURE.md` — architecture and boundaries.
 - `docs/ROADMAP.md` — milestones and acceptance gates.
 - `docs/ENGINEERING_RULES.md` — implementation and quality rules.
 - `docs/DATA_POLICY.md` — provenance, licensing, quality, and uncertainty.
 - `docs/SAFETY_BOUNDARIES.md` — permitted claims and professional boundaries.
+- `docs/INTEGRATION_AND_COMPETITIVE_STRATEGY.md` — what Wanger builds, integrates, and avoids.
+- `docs/INTEGRATION_CATALOG.md` — candidate tools and open questions; none is approved.
+- `docs/DOMAIN_MODEL.md` — entities, rules, and relationships.
+- `docs/ANALYSIS_METHODS.md` — formulas, checks, and limits of each method.
+- `docs/API.md` — endpoints and examples.
+- `docs/SECURITY.md` — safeguards and known gaps.
+- `docs/TESTING.md` — test layers and how to run them.
 - `docs/LOCAL_DEVELOPMENT.md` — setup, quality checks, and dependency changes.
 - `docs/decisions/` — durable architecture decision records, each with an explicit status.
-- `docs/proposals/` — design proposals; not accepted decisions.
+- `docs/proposals/` — design proposals; not decisions.
 
 ## Development status
 
-The repository is being established before implementation. The initial technology choices are deliberately conservative and may be changed through a documented decision record before they become architectural commitments.
+The V1 methods have automated reference tests but no independent expert review. `docs/ROADMAP.md` lists the open gates.
 
 ## Contributing
 

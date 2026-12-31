@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed foundation architecture. These choices are intentionally small and should be revisited through architecture decision records as evidence and implementation needs emerge.
+Implemented for V1, except where marked below. Changes go through architecture decision records.
 
 ## Architectural style
 
@@ -74,6 +74,26 @@ Contains provider clients, persistence implementations, file import/export, obse
 ### 5. Interfaces
 
 CLI, API, and UI are delivery mechanisms. They call application use cases and must not own engineering calculations.
+
+## Implemented structure
+
+| Package | Contents | May import |
+| --- | --- | --- |
+| `domain` | Entities, value objects, result and comparison contracts | standard library only |
+| `ports` | Persistence, geospatial, clock, and identifier interfaces | `domain` |
+| `analysis` | Engine contract and the built-in methods | `domain` |
+| `application` | Use cases | `domain`, `ports`, `analysis`, `reporting` |
+| `reporting` | Report contract and Markdown rendering | `domain` |
+| `adapters` | pyproj and Shapely processing; GeoJSON | `domain`, `ports` |
+| `infrastructure` | Database, migrations, settings | any inner layer |
+| `interfaces` | HTTP API, command line, demo | any layer |
+| `bootstrap.py` | Connects use cases to adapters | any layer |
+
+`tests/unit/test_architecture.py` enforces the import rules for the first six packages.
+
+An external engine is added by implementing `AnalysisEngine` in `analysis/contracts.py`. It maps its output to Wanger's `IndicatorOutput`; the workflow then adds method version, input and evidence references, classification, and quality flags.
+
+Not implemented: provider ports for climate, terrain, maps, or file storage. No V1 use case needs them.
 
 ## Data flow
 

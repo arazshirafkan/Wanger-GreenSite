@@ -56,7 +56,8 @@ CI and contributors use these commands (setup details are in `docs/LOCAL_DEVELOP
 - `uv sync --locked --extra dev`
 - `uv run ruff check .`
 - `uv run ruff format --check .`
+- `uv run mypy`
 - `uv run pytest`
 - `uv build`
 
-Add type checking only when configured and enforced consistently.
+mypy runs in strict mode on the package. Do not relax it for new code.

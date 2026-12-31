@@ -1,9 +1,9 @@
 # Proposal 0001: Site and Evidence Domain Model
 
-- **Status:** Proposed. Nothing here is accepted or implemented.
+- **Status:** Historical. V1 implemented most of this proposal and changed some parts. `docs/DOMAIN_MODEL.md` and the ADRs describe the current design.
 - **Date:** 2026-12-31
 - **Covers:** Roadmap Phase 1 (site and evidence foundation).
-- **Decisions requested:** ADRs [0002](../decisions/0002-standard-library-domain-types.md), [0003](../decisions/0003-geometry-and-crs-libraries.md), and [0004](../decisions/0004-classified-values-units-and-uncertainty.md), plus the open questions in section 11.
+- **Related decisions:** ADRs [0003](../decisions/0003-standard-library-domain-types.md), [0004](../decisions/0004-geometry-and-crs-libraries.md), and [0005](../decisions/0005-classified-values-units-and-uncertainty.md), plus the open questions in section 11.
 
 ## Assessment of the current architecture
 
@@ -49,7 +49,7 @@ Observation  * ──── 1..* EvidenceRecord
 - `ProjectId`, `SiteId`, `EvidenceId`, and similar distinct identifier types.
 - `Quantity`: finite magnitude and unit.
 - `Unknown`: a reason such as not provided, not available, or not established.
-- `ValueClassification`: see ADR 0004.
+- `ValueClassification`: see ADR 0005.
 - `Uncertainty`: see section 8.
 - `CoordinateReference`: authority and code, or a WKT2 definition, as supplied.
 - `Ring` and `Position`: immutable coordinates in the declared axis order.
@@ -176,7 +176,7 @@ Before distributing a bundled application, review the LGPL terms for GEOS and th
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | The Data Policy lists *synthetic* as a classification, `CLAUDE.md` omits it, and `README.md` adds *derived*. Which applies? | Treat synthetic and derived as separate markers (ADR 0004). This needs a Data Policy amendment. |
+| 1 | The Data Policy lists *synthetic* as a classification, `CLAUDE.md` omits it, and `README.md` adds *derived*. Which applies? | Treat synthetic and derived as separate markers (ADR 0005). This needs a Data Policy amendment. |
 | 2 | How is a value derived from mixed inputs classified? | Undecided. Until then, report the classification of every input. |
 | 3 | Can a site have several disjoint parcels? | Support one polygon with holes first and reject multipart input explicitly. Needs product confirmation. |
 | 4 | Which countries and CRSs come first? | Needs a product decision; it determines the grid files and reference points. |
@@ -192,5 +192,5 @@ Main risks:
 
 ## Suggested sequence
 
-1. **Evidence and observations:** identifiers, evidence, classified values, units, uncertainty, assumptions, and quality flags. Standard library only. Needs ADRs 0002 and 0004.
-2. **Site boundary and CRS:** boundary revisions, the verification port, and a pyproj/Shapely adapter. Needs ADR 0003 and answers to questions 3 and 4.
+1. **Evidence and observations:** identifiers, evidence, classified values, units, uncertainty, assumptions, and quality flags. Standard library only. Needs ADRs 0003 and 0005.
+2. **Site boundary and CRS:** boundary revisions, the verification port, and a pyproj/Shapely adapter. Needs ADR 0004 and answers to questions 3 and 4.
