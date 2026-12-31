@@ -137,14 +137,12 @@ def test_a_new_location_drops_the_source_of_the_old_one(stored: Services, record
     )
     place = {
         "location": GeographicPoint(51, 9),
-        "location_classification": Classification.SYNTHETIC,
+        "location_classification": Classification.ESTIMATED,
+        "location_synthetic": True,
         "location_evidence_ids": (evidence.id,),
     }
     site = stored.sites.register(record.id, {"name": "Synthetic", **place})
     moved = stored.sites.update(site.id, {"location": GeographicPoint(52, 9)}, 1)
     assert moved.location_classification is Classification.UNKNOWN
     assert moved.location_evidence_ids == ()
-    with pytest.raises(InvalidValueError):
-        stored.sites.register(
-            record.id, {"name": "x", **place, "location_classification": Classification.MEASURED}
-        )
+    assert site.location_synthetic and not moved.location_synthetic

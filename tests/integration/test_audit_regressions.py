@@ -72,7 +72,8 @@ def test_series_beyond_the_calendar_is_rejected(
         "start": datetime(2025, 1, 1, tzinfo=UTC),
         "interval_minutes": 1440,
         "values": (1.0, 2.0),
-        "classification": Classification.SYNTHETIC,
+        "classification": Classification.ESTIMATED,
+        "synthetic": True,
         "evidence_ids": (evidence.id,),
         "measurement_location": "Synthetic station",
     }
@@ -126,14 +127,15 @@ def test_simultaneous_updates_of_different_fields_are_both_kept(tmp_path: Path) 
 def test_synthetic_inputs_are_labelled_in_comparison_and_support(
     services: Services, site: Site, evidence: Evidence
 ) -> None:
-    boundary(services, site, Classification.SYNTHETIC, evidence.id)
+    boundary(services, site, Classification.MEASURED, evidence.id)
     ids = [scenario(services, site, name, length) for name, length in (("A", 10), ("B", 20))]
     for scenario_id in ids:
         services.analysis.run(site.id, scenario_id=scenario_id)
     comparison = services.comparison.compare(site.id, ids)
     assert comparison.contains_synthetic_data
     rows = {row.indicator: row for row in comparison.rows}
-    assert {c.classification for c in rows["site_coverage"].cells} == {Classification.SYNTHETIC}
+    assert all(c.synthetic for c in rows["site_coverage"].cells)
+    assert not any(c.synthetic for c in rows["footprint_area"].cells)
     assert {c.classification for c in rows["footprint_area"].cells} == {Classification.ESTIMATED}
     assert services.decisions.advise(site.id).contains_synthetic_data
     assessment = services.decisions.assess(site.id)
@@ -144,9 +146,9 @@ def test_synthetic_inputs_are_labelled_in_comparison_and_support(
 
 
 def test_banner_covers_results_from_a_replaced_synthetic_boundary(
-    services: Services, site: Site
+    services: Services, site: Site, evidence: Evidence
 ) -> None:
-    boundary(services, site, Classification.SYNTHETIC)
+    boundary(services, site, Classification.ESTIMATED, evidence.id)
     services.analysis.run(site.id, method_ids=["site-geometry"])
     boundary(services, site, Classification.ESTIMATED)
     assert services.reports.site_report(site.id).contains_synthetic_data

@@ -64,7 +64,11 @@ def test_complete_workflow(client: TestClient, project_id: str, site_id: str) ->
         f"/projects/{project_id}/evidence",
         {"source_name": "Synthetic", "evidence_type": "survey", "synthetic": True},
     )
-    provenance = {"classification": "synthetic", "evidence_ids": [evidence["id"]]}
+    provenance = {
+        "classification": "estimated",
+        "synthetic": True,
+        "evidence_ids": [evidence["id"]],
+    }
     boundary = post(
         client,
         f"/sites/{site_id}/boundaries",
@@ -414,7 +418,12 @@ def test_demo_project_is_synthetic(client: TestClient) -> None:
 def test_weather_file_gives_degree_days(client: TestClient, project_id: str, site_id: str) -> None:
     source = {"source_name": "Synthetic", "evidence_type": "dataset", "synthetic": True}
     evidence = post(client, f"/projects/{project_id}/evidence", source)["id"]
-    body = {"content": epw(), "classification": "synthetic", "evidence_ids": [evidence]}
+    body = {
+        "content": epw(),
+        "classification": "estimated",
+        "synthetic": True,
+        "evidence_ids": [evidence],
+    }
     stored = post(client, f"/sites/{site_id}/climate-files/epw", body)
     assert [s["interval_minutes"] for s in stored] == [60, 1440, 60, 60, 60]
     assert "SHA-256" in stored[0]["transformations"][0]["description"]
@@ -448,7 +457,8 @@ def test_weather_file_gives_degree_days(client: TestClient, project_id: str, sit
         "statistic": "mean",
         "unit": "degC",
         "measurement_location": "Nowhere",
-        "classification": "synthetic",
+        "classification": "estimated",
+        "synthetic": True,
         "evidence_ids": [evidence],
     }
     (series,) = post(client, f"/sites/{site_id}/climate-files/csv", table)

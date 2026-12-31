@@ -50,7 +50,8 @@ def series(**changes: Any) -> ClimateSeries:
         "start": NOW,
         "interval_minutes": 60,
         "values": (1.0, None, 3.0),
-        "classification": Classification.SYNTHETIC,
+        "classification": Classification.ESTIMATED,
+        "synthetic": True,
         "evidence_ids": ("e",),
         "measurement_location": "Synthetic",
     }

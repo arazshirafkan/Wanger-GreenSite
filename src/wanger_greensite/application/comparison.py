@@ -23,7 +23,6 @@ from wanger_greensite.domain.comparison import (
 )
 from wanger_greensite.domain.entities import Scenario
 from wanger_greensite.domain.errors import ConflictError, InvalidValueError
-from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import Quantity
 
 # Indicator, subject, and the run parameters that define the question.
@@ -95,11 +94,7 @@ def build_comparison(
     return ScenarioComparison(
         site_id=snapshot.site.id,
         contains_synthetic_data=any(s.synthetic for s in scenarios)
-        or any(
-            f.result.classification is Classification.SYNTHETIC
-            for results in found.values()
-            for f in results.values()
-        ),
+        or any(f.result.synthetic for results in found.values() for f in results.values()),
         scenarios=tuple(
             ScenarioRunReference(s.id, s.name, tuple(run_ids[s.id])) for s in scenarios
         ),
@@ -156,6 +151,7 @@ def _row(key: Key, results: dict[str, dict[Key, _Found]]) -> ComparisonRow:
                 None if result else "No result for this scenario.",
                 result.classification if result else None,
                 result.uncertainty if result else None,
+                result.synthetic if result else False,
             )
         )
     method = " or ".join(sorted(f"{m} {v}" for m, v in methods))

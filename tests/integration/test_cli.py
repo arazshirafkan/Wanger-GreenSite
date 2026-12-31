@@ -42,7 +42,7 @@ def test_documented_workflow(cli: Cli, tmp_path: Path) -> None:
     source = ("--source", "Synthetic example", "--type", "dataset", "--synthetic")
     evidence = cli.record("evidence", project, *source)["id"]
     site = cli.record("site", "add", project, "Synthetic", "--time-zone", "Europe/Berlin")["id"]
-    label = ("--classification", "synthetic", "--evidence", evidence)
+    label = ("--classification", "estimated", "--evidence", evidence)
     boundary = EXAMPLES / "boundary.geojson"
     stored = cli.record(
         "boundary",
@@ -133,7 +133,7 @@ def test_climate_files(cli: Cli, tmp_path: Path) -> None:
     source = ("--source", "Synthetic", "--type", "dataset", "--synthetic")
     evidence = cli.record("evidence", project, *source)["id"]
     site = cli.record("site", "add", project, "Synthetic")["id"]
-    label = ("--classification", "synthetic", "--evidence", evidence)
+    label = ("--classification", "estimated", "--evidence", evidence)
     weather, table = tmp_path / "weather.epw", tmp_path / "table.csv"
     # Older files name places in Latin-1.
     weather.write_bytes(epw().replace("Nowhere", "Nirgendwö").encode("latin-1"))

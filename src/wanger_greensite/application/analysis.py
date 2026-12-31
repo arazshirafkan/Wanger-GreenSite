@@ -59,7 +59,6 @@ from wanger_greensite.ports.geospatial import GeospatialProcessor
 logger = logging.getLogger(__name__)
 
 _FLAG_BY_CLASSIFICATION = {
-    Classification.SYNTHETIC: (FlagCode.SYNTHETIC_INPUT, "is synthetic, not real site data"),
     Classification.UNKNOWN: (FlagCode.UNCLASSIFIED_INPUT, "has no stated classification"),
     Classification.ASSUMED: (FlagCode.ASSUMED_INPUT, "is assumed"),
 }
@@ -182,6 +181,7 @@ class AnalysisService:
             location=location,
             location_source=source,
             classification=used.classification if used else site.location_classification,
+            synthetic=used.synthetic if used else site.location_synthetic,
             time_zone=site.time_zone or "UTC",
             max_angle_error=Quantity(MAX_ANGLE_ERROR_DEG, Unit.DEGREE),
             days=tuple(
@@ -269,6 +269,9 @@ class AnalysisService:
         used = [r for r in references if r.kind is not InputKind.PARAMETER]
         flags = [*output.flags]
         for reference in used:
+            if reference.synthetic:
+                text = f"{reference.description} is synthetic, not real site data."
+                flags.append(QualityFlag(FlagCode.SYNTHETIC_INPUT, text))
             if reference.classification in _FLAG_BY_CLASSIFICATION:
                 code, text = _FLAG_BY_CLASSIFICATION[reference.classification]
                 flags.append(QualityFlag(code, f"{reference.description} {text}."))
@@ -293,6 +296,7 @@ class AnalysisService:
             if isinstance(output.value, Unknown)
             else output.uncertainty or UncertaintyNotPropagated(method.uncertainty_note),
             subject=output.subject,
+            synthetic=any(r.synthetic for r in used),
         )
 
 
@@ -381,6 +385,7 @@ def _references(
                 f"Boundary revision {boundary.revision}",
                 boundary.classification,
                 boundary.evidence_ids,
+                boundary.synthetic,
             )
         )
     if InputKind.SITE in uses and site.location is not None:
@@ -391,6 +396,7 @@ def _references(
                 describe_location(site.location),
                 site.location_classification,
                 site.location_evidence_ids,
+                site.location_synthetic,
             )
         )
     if InputKind.CLIMATE_SERIES in uses:
@@ -401,6 +407,7 @@ def _references(
                 f"Climate series '{series.name}'",
                 series.classification,
                 series.evidence_ids,
+                series.synthetic,
             )
             for series in inputs.climate_series
             if subject in (None, series.id)
@@ -411,7 +418,8 @@ def _references(
                 InputKind.SCENARIO,
                 scenario.id,
                 f"Scenario '{scenario.name}'",
-                Classification.SYNTHETIC if scenario.synthetic else Classification.ASSUMED,
+                Classification.ASSUMED,
+                synthetic=scenario.synthetic,
             )
         )
     if InputKind.PARAMETER in uses:
@@ -444,7 +452,14 @@ def _method_parameters(method: AnalysisMethod, inputs: AnalysisInputs) -> dict[s
 def _input_fingerprint(method: AnalysisMethod, references: tuple[InputReference, ...]) -> str:
     """Hash everything that determines the results of an execution."""
     used = sorted(
-        (r.kind.value, r.reference, r.description, r.classification.value, sorted(r.evidence_ids))
+        (
+            r.kind.value,
+            r.reference,
+            r.description,
+            r.classification.value,
+            r.synthetic,
+            sorted(r.evidence_ids),
+        )
         for r in references
     )
     text = json.dumps([method.id, method.version, used])

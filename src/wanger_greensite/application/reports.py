@@ -125,4 +125,5 @@ def _summarize(series: ClimateSeries) -> ClimateSeriesSummary:
         uncertainty=series.uncertainty,
         quality_notes=series.quality_notes,
         transformations=series.transformations,
+        synthetic=series.synthetic,
     )

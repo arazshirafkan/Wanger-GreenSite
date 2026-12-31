@@ -141,7 +141,7 @@ def _climate_state(s: SiteSnapshot) -> tuple[InputState, str]:
         return InputState.INVALID, "Every stored climate series is invalid."
     if not s.climate_series:
         return InputState.MISSING, "No climate data is supplied. None is fetched or assumed."
-    if all(c.classification is Classification.SYNTHETIC for c in s.climate_series):
+    if all(c.synthetic for c in s.climate_series):
         return InputState.WEAK, "Every climate series is synthetic, not real site data."
     return InputState.PRESENT, f"{len(s.climate_series)} series supplied."
 
@@ -153,12 +153,12 @@ def _boundary_item(s: SiteSnapshot, needed_for: tuple[str, ...]) -> DataItem:
         state, text = InputState.MISSING, "No boundary is supplied."
     elif s.boundary.verification.measures is None:
         state, text = InputState.WEAK, "The boundary CRS is unknown."
+    elif s.boundary.synthetic:
+        state, text = InputState.WEAK, "The boundary is synthetic, not real site data."
     elif not s.boundary.evidence_ids:
         state, text = InputState.WEAK, "The boundary has no evidence for its source."
     elif s.boundary.classification is Classification.UNKNOWN:
         state, text = InputState.WEAK, "The boundary has no stated classification."
-    elif s.boundary.classification is Classification.SYNTHETIC:
-        state, text = InputState.WEAK, "The boundary is synthetic, not real site data."
     else:
         state = InputState.PRESENT
         text = f"Revision {s.boundary.revision}, classified as {s.boundary.classification}."
@@ -280,6 +280,10 @@ def _disagreement(first: Observation, second: Observation) -> Finding | None:
         b = low, high
     low_a, high_a = a or (first.value.magnitude, first.value.magnitude)
     low_b, high_b = b or (other.magnitude, other.magnitude)
+    if first.observed_property is ObservedProperty.WIND_DIRECTION:
+        # 359 and 1 degrees are 2 degrees apart.
+        turn = -360 * round((other.magnitude - first.value.magnitude) / 360)
+        low_b, high_b = low_b + turn, high_b + turn
     tolerance = 1e-9 * max(1.0, abs(other.magnitude))
     if low_a <= high_b + tolerance and low_b <= high_a + tolerance:
         return None
@@ -301,8 +305,7 @@ def _disagreement(first: Observation, second: Observation) -> Finding | None:
         unknowns=("Which value is right, and whether both describe the same place.",),
         invalidated_by=("A larger uncertainty of either value.",),
         would_improve=("The uncertainty, datum, and exact place of both observations.",),
-        depends_on_synthetic_data=Classification.SYNTHETIC
-        in (first.classification, second.classification),
+        depends_on_synthetic_data=first.synthetic or second.synthetic,
     )
 
 
@@ -322,7 +325,7 @@ def _boundary_findings(s: SiteSnapshot) -> Iterable[Finding]:
                 unknowns=("Whether the boundary, its CRS, or the stated location is wrong.",),
                 invalidated_by=("A corrected location or boundary.",),
                 would_improve=("A survey or map with a stated CRS.",),
-                depends_on_synthetic_data=s.boundary.classification is Classification.SYNTHETIC,
+                depends_on_synthetic_data=s.boundary.synthetic,
             )
 
 
@@ -354,7 +357,7 @@ def _from_result(
         unknowns=tuple(dict.fromkeys(f.explanation for f in result.flags)),
         invalidated_by=tuple(f"A change of: {i.description}" for i in result.inputs),
         would_improve=would_improve,
-        depends_on_synthetic_data=result.classification is Classification.SYNTHETIC,
+        depends_on_synthetic_data=result.synthetic,
     )
 
 
@@ -423,9 +426,7 @@ def _trade_offs(s: SiteSnapshot) -> Iterable[Finding]:
                 unknowns=("The required floor area and open space.",),
                 invalidated_by=("A change of the boundary or of either scenario.",),
                 would_improve=("A project brief with required areas.",),
-                depends_on_synthetic_data=any(
-                    r.classification is Classification.SYNTHETIC for r in results
-                ),
+                depends_on_synthetic_data=any(r.synthetic for r in results),
             )
 
 

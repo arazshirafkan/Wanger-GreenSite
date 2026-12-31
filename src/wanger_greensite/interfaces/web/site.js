@@ -6,7 +6,7 @@ import { boundaryInput, readSamples } from "./boundary.js";
 import { button, degrees, download, facts, fileName, h, invalidBanner, moment, notify, number, problem, quantity,
   shown, syntheticBanner, table, tag, uncertainty, unit, words } from "./dom.js";
 import { climateChart, plan, polygonsOf, sampleTime, sunDiagram } from "./draw.js";
-import { evidenceField, form, moreFields, point, saveChanges, section, standard } from "./forms.js";
+import { evidenceField, form, invented, moreFields, point, saveChanges, section, standard } from "./forms.js";
 import { renderMarkdown } from "./markdown.js";
 
 const SECTIONS = [["", t("Overview")], ["boundary", t("Boundary")], ["data", t("Data")],
@@ -66,7 +66,7 @@ async function overview(c) {
   const { location } = c.site;
   const editor = section(t("Edit site"), await siteForm(c));
   return [
-    newest?.classification === "synthetic" ? syntheticBanner(t("The boundary does not describe a real site. Do not use it.")) : null,
+    newest?.synthetic ? syntheticBanner(t("The boundary does not describe a real site. Do not use it.")) : null,
     invalidBanner(boundaries.invalid),
     h("div", { class: "split" },
       h("div", { class: "stack" },
@@ -80,7 +80,7 @@ async function overview(c) {
         facts([
           [t("Where"), c.site.location_description],
           [t("Coordinates"), location
-            ? `${degrees(location.latitude)}, ${degrees(location.longitude)} (${words(c.site.location_classification).toLowerCase()})`
+            ? `${degrees(location.latitude)}, ${degrees(location.longitude)} (${words(c.site.location_classification).toLowerCase()}${c.site.location_synthetic ? `, ${words("synthetic").toLowerCase()}` : ""})`
             : null],
           [t("Time zone"), c.site.time_zone],
         ])),
@@ -113,6 +113,7 @@ async function siteForm(c) {
     { name: "location_classification", label: t("How the location is known"), type: "choice", required: true,
       options: await choices("Classification"), value: site.location_classification },
     evidenceField(c.evidence, "location_evidence_ids", site.location_evidence_ids),
+    invented("location_synthetic", site.location_synthetic),
   ];
   return form(fields, t("Save"), ({ latitude, longitude, ...values }) => {
     return saveChanges(site, { ...values, location: point(latitude, longitude) }, (body) => patch(c.base, body), c.reload);
@@ -120,6 +121,10 @@ async function siteForm(c) {
 }
 
 // Boundary
+
+/** How a value is known, and separately whether it was invented. */
+const known_ = (record) => h("span", { class: "row" }, tag(record.classification),
+  record.synthetic ? tag("synthetic") : null);
 
 const flags = (list) => list.length
   ? h("ul", { class: "small" }, list.map((f) => h("li", {}, h("strong", {}, `${words(f.code)}: `), server(f.explanation))))
@@ -155,7 +160,7 @@ async function boundary(c) {
       options: await choices("Classification"), value: "unknown" },
     { name: "uncertainty", label: t("Position uncertainty"), type: "uncertainty", units: ["m", "cm", "mm"],
       help: t("Of each coordinate. Fill it in only if the source states it.") },
-    evidenceField(c.evidence),
+    evidenceField(c.evidence), invented(),
   ], t("Save boundary"), async (values, action) => {
     const geojson = await boundaryInput(values);
     const { crs } = values;
@@ -169,7 +174,7 @@ async function boundary(c) {
       checked.scrollIntoView({ block: "nearest" });
       return;
     }
-    await post(`${c.base}/boundaries`, { geojson, crs, classification: values.classification,
+    await post(`${c.base}/boundaries`, { geojson, crs, classification: values.classification, synthetic: values.synthetic,
       evidence_ids: values.evidence_ids, position_uncertainty: values.uncertainty });
     notify(t("Boundary saved."));
     await c.reload();
@@ -178,7 +183,7 @@ async function boundary(c) {
     invalidBanner(list.invalid),
     current ? [
       h("div", { class: "head" }, h("h2", {}, t("Current boundary")),
-        h("div", { class: "row" }, tag(current.verification.status), tag(current.classification),
+        h("div", { class: "row" }, tag(current.verification.status), known_(current),
           button(t("Download GeoJSON"), async () => {
             const feature = await get(`${c.base}/boundary.geojson`);
             download(`${fileName(c.site.name)}.geojson`, JSON.stringify(feature, null, 2), "application/geo+json");
@@ -195,7 +200,7 @@ async function boundary(c) {
         current ? h("p", {}, t("The present boundary is kept as an older revision. Results that used it become out of date.")) : null, input, checked), !current),
     older.length ? section(t`Older revisions (${older.length})`, table(
       [t("Revision"), t("Saved"), t("Classification"), t("Area")], older.map((b) => [b.revision, moment(b.created_at),
-        tag(b.classification), shown(b.verification.measures?.area)]), t("Older revisions"))) : null,
+        known_(b), shown(b.verification.measures?.area)]), t("Older revisions"))) : null,
   ];
 }
 
@@ -229,7 +234,7 @@ async function data(c) {
     { name: "observed_at", label: t("When (UTC)"), type: "utc", help: t("Needed for measured and observed values.") },
     { name: "statement", label: t("Description"), type: "area", rows: 2,
       help: t("For something that has no number.") },
-    evidenceField(c.evidence),
+    evidenceField(c.evidence), invented(),
     moreFields([QUALITY_NOTES]),
   ], t("Add observation"), post_("observations", t("Observation added.")));
   const assume = form([
@@ -241,8 +246,7 @@ async function data(c) {
       value: "not_stated" },
     { name: "impact", label: t("Impact if it is wrong"), type: "choice", required: true, options: impact,
       value: "not_assessed" },
-    evidenceField(c.evidence),
-    { name: "synthetic", label: t("This is invented for an example"), type: "check" },
+    evidenceField(c.evidence), invented(),
   ], t("Add assumption"), post_("assumptions", t("Assumption added.")));
   // What a station record says beyond its samples.
   const station = moreFields([
@@ -274,7 +278,7 @@ async function data(c) {
     classification,
     { name: "values", label: t("Samples"), type: "area", rows: 6, required: true, code: true,
       help: t("One per line, or separated by commas or semicolons. Leave a line empty for a missing sample.") },
-    evidenceField(c.evidence), station,
+    evidenceField(c.evidence), invented(), station,
   ], t("Add climate series"), ({ offset, start, values, ...rest }) => {
     if (!/^[+-]\d\d:\d\d$/.test(offset)) {
       throw Object.assign(new Error(t("Write the UTC offset like +01:00.")), { fields: [] });
@@ -292,7 +296,7 @@ async function data(c) {
     { ...classification, help: t("A typical year (TMY) is modelled or estimated, not measured.") },
     { name: "nominal_year", label: t("Nominal year"), type: "number",
       help: t("Only for a typical year. It labels the hours; choose one that is not a leap year.") },
-    evidenceField(c.evidence), moreFields([QUALITY_NOTES]),
+    evidenceField(c.evidence), invented(), moreFields([QUALITY_NOTES]),
   ], t("Import weather file"), async ({ file, ...values }) =>
     post_("climate-files/epw", t("Weather file imported."))({ ...values, content: await needText(file) }));
   const tableFile = form([
@@ -307,7 +311,7 @@ async function data(c) {
     { name: "statistic", label: t("Each sample is"), type: "choice", required: true, options: statistics },
     { name: "unit", label: t("Unit"), type: "choice", required: true, options: CLIMATE_UNITS },
     { name: "measurement_location", label: t("Where it was measured"), required: true },
-    classification, evidenceField(c.evidence), station,
+    classification, evidenceField(c.evidence), invented(), station,
   ], t("Import table"), async ({ file, ...values }) =>
     post_("climate-files/csv", t("Table imported."))({ ...placed(values), content: await needText(file) }));
   return [
@@ -319,7 +323,7 @@ async function data(c) {
         [o.value === null ? null : shown(o.value), o.statement && h("div", {}, o.statement),
           o.observed_at && h("div", { class: "soft small" }, moment(o.observed_at)),
           o.quality_notes && h("div", { class: "soft small" }, o.quality_notes)],
-        uncertainty(o.uncertainty), tag(o.classification), c.sources(o.evidence_ids) || t("None")]),
+        uncertainty(o.uncertainty), known_(o), c.sources(o.evidence_ids) || t("None")]),
       t("Observations")) : null,
     section(t("Add an observation"), observe),
     h("h2", {}, t("Assumptions")),
@@ -360,7 +364,7 @@ function assumption(c, a) {
 function climateSeries(c, series) {
   const limit = 500;
   return h("div", { class: "tight" },
-    h("div", { class: "head" }, h("h3", {}, series.name), tag(series.classification)),
+    h("div", { class: "head" }, h("h3", {}, series.name), known_(series)),
     climateChart(series),
     facts([
       [t("Samples"), t`${words(series.variable)}, ${words(series.statistic).toLowerCase()}, every ${number(series.interval_minutes)} minutes`],
@@ -404,7 +408,7 @@ async function scenarios(c) {
       help: t("Applies to every length above. Fill it in only if it is known.") },
     { name: "reason", label: t("Why these values"), required: true, wide: true,
       help: t("Stored with every value, for example: first sketch of the architect.") },
-    { name: "synthetic", label: t("This is invented for an example"), type: "check" },
+    invented(),
   ], t("Add scenario"), async ({ name, building_use, description, tolerance, reason, synthetic, ...values }) => {
     const lengths = new Set(["m", "cm", "ft"]);
     const parameters = Object.entries(values).filter(([, value]) => value).map(([key, value]) => ({
@@ -568,7 +572,7 @@ async function sunSection(c) {
   return h("section", { class: "stack" },
     h("div", { class: "tight" }, h("h2", {}, t("Sun paths")),
       h("p", { class: "soft" }, t`Direction and height of the sun, with a dot at each full hour in ${paths.time_zone}. The outer circle is the horizon. Terrain, buildings, and clouds are not included. The path of 21 September is close to that of 21 March.`),
-      paths.classification === "synthetic" ? h("div", {}, tag("synthetic")) : null),
+      paths.synthetic ? h("div", {}, tag("synthetic")) : null),
     sunDiagram(paths),
     h("details", {}, h("summary", {}, t("Hours as a table")),
       table([t("Time"), ...paths.days.map((d) => d.day)], hours.map((time) => [time,
@@ -610,7 +614,7 @@ function execution(c, e, titles, state) {
       /^(extent|centroid)_/.test(r.indicator) && r.value.unit === "deg"
         ? degrees(r.value.magnitude) : shown(r.value),
       uncertainty(r.uncertainty),
-      [tag(r.classification), flags(r.flags.filter((f) => f.code !== "synthetic_input"))]]),
+      [known_(r), flags(r.flags.filter((f) => f.code !== "synthetic_input"))]]),
     titles.get(e.method_id) ?? e.method_id) : null,
     reasons.length ? h("p", { class: "soft small" }, t`Not propagated: ${server(reasons.join(" "))}`) : null,
     e.results.length ? h("details", {}, h("summary", {}, t("Inputs and limits")), facts([

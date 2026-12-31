@@ -144,14 +144,14 @@ def test_result_traces_to_inputs_and_flags(
     boundary = add_boundary(
         services,
         site,
-        classification=Classification.SYNTHETIC,
+        classification=Classification.MEASURED,
         evidence_ids=(evidence.id,),
     )
     result = by_indicator(services.analysis.run(site.id, parameters=NOON))["solar_altitude"]
     assert result.inputs[0].reference == boundary.id
     assert result.evidence_ids == (evidence.id,)
     assert any("2026-06-21T11:00:00+00:00" in i.description for i in result.inputs)
-    assert result.classification is Classification.SYNTHETIC
+    assert result.classification is Classification.MODELLED and result.synthetic
     assert FlagCode.SYNTHETIC_INPUT in {f.code for f in result.flags}
 
 
@@ -208,7 +208,8 @@ def climate(services: Services, site: Site, evidence: Evidence, **changes: Any) 
         "start": NOW,
         "interval_minutes": 1440,
         "values": (10.0, 20.0, 15.0),
-        "classification": Classification.SYNTHETIC,
+        "classification": Classification.ESTIMATED,
+        "synthetic": True,
         "evidence_ids": (evidence.id,),
         "measurement_location": "Synthetic",
     }
@@ -271,16 +272,6 @@ def test_precipitation_total(services: Services, site: Site, evidence: Evidence)
 
 
 # Evidence
-
-
-def test_synthetic_evidence_cannot_support_a_measured_value(
-    services: Services, site: Site, evidence: Evidence
-) -> None:
-    with pytest.raises(InvalidValueError, match="synthetic"):
-        add_boundary(
-            services, site, classification=Classification.MEASURED, evidence_ids=(evidence.id,)
-        )
-    assert services.sites.list_boundaries(site.id, limit=10, offset=0).total == 0
 
 
 def test_evidence_must_exist_in_the_same_project(

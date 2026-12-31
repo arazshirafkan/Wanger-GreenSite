@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from wanger_greensite.domain.errors import InvalidValueError
+from wanger_greensite.domain.validation import require_aware
 
 
 def resolve_local_time(local: datetime, time_zone: str) -> datetime:
@@ -16,6 +17,7 @@ def resolve_local_time(local: datetime, time_zone: str) -> datetime:
         raise InvalidValueError("A local time must not have a UTC offset.")
     zone = ZoneInfo(time_zone)
     first, second = (local.replace(tzinfo=zone, fold=fold) for fold in (0, 1))
+    require_aware(first, "Local time")
     if first.astimezone(UTC).astimezone(zone).replace(tzinfo=None) != local:
         raise InvalidValueError(
             f"This local time does not exist in {time_zone}, because clocks skipped it.",

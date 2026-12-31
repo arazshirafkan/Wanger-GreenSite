@@ -33,9 +33,8 @@ DAY = AnalysisParameters(day=date(2026, 6, 21), instant=datetime(2026, 6, 21, 12
 
 
 def boundary(services: Services, site: Site, width: float = 80, *evidence: str) -> None:
-    label = Classification.SYNTHETIC if evidence else Classification.ESTIMATED
     shape = rectangle(500_000, 5_600_000, width, 50)
-    services.sites.set_boundary(site.id, shape, UTM32, label, evidence)
+    services.sites.set_boundary(site.id, shape, UTM32, Classification.ESTIMATED, evidence)
 
 
 def scenario(services: Services, site: Site, name: str, length: float = 20) -> str:
@@ -60,7 +59,8 @@ def climate(services: Services, site: Site, evidence: Evidence) -> None:
             "start": NOW,
             "interval_minutes": 1440,
             "values": (1.0, 2.0),
-            "classification": Classification.SYNTHETIC,
+            "classification": Classification.ESTIMATED,
+            "synthetic": True,
             "evidence_ids": (evidence.id,),
             "measurement_location": "Synthetic",
         },

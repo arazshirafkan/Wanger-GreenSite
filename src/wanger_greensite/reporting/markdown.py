@@ -119,6 +119,10 @@ def _synthetic() -> str:
     return f" (**{_t('synthetic')}**)"
 
 
+def _label(classification: Classification, synthetic: bool) -> str:
+    return _code(classification) + (_synthetic() if synthetic else "")
+
+
 def _ids(ids: Iterable[str]) -> str:
     return ", ".join(f"`{i}`" for i in ids) or _t("none")
 
@@ -207,7 +211,7 @@ def _site(r: SiteReport) -> list[str]:
                 "Stated location (WGS 84 latitude, longitude)",
                 _ordered(location) if location else _user(None),
             ),
-            ("Location classification", _code(s.location_classification)),
+            ("Location classification", _label(s.location_classification, s.location_synthetic)),
             ("Location evidence", _ids(s.location_evidence_ids)),
             ("Time zone", _user(s.time_zone)),
             ("Status", _code(s.status)),
@@ -224,7 +228,7 @@ def _boundary(r: SiteReport) -> list[str]:
         ("Revision", f"{b.revision} (`{b.id}`)"),
         ("CRS", f"{b.crs} ({escape(v.crs_name)})" if b.crs else _t("unknown")),
         ("Geometry check", _code(v.status)),
-        ("Classification", _code(b.classification)),
+        ("Classification", _label(b.classification, b.synthetic)),
         ("Evidence", _ids(b.evidence_ids)),
         ("Position uncertainty of each coordinate", _uncertainty(b.position_uncertainty)),
         ("Polygons, vertices", f"{len(b.geometry.polygons)}, {b.geometry.vertex_count}"),
@@ -252,7 +256,7 @@ def _inputs(r: SiteReport) -> list[str]:
         [
             _code(o.observed_property),
             escape(o.statement) if o.value is None else _value(o.value),
-            _code(o.classification),
+            _label(o.classification, o.synthetic),
             _time(o.observed_at),
             _user(o.method),
             _ids(o.evidence_ids),
@@ -266,7 +270,7 @@ def _inputs(r: SiteReport) -> list[str]:
             _t("{0} to {1}", _time(c.start), _time(c.end)),
             _t("{0}, {1} present", c.sample_count, f"{100 * c.completeness:.1f} %"),
             _measured_where(c),
-            _code(c.classification),
+            _label(c.classification, c.synthetic),
             _ids(c.evidence_ids),
         ]
         for c in r.climate_series
@@ -407,7 +411,7 @@ def _results(r: SiteReport) -> list[str]:
                 + (f" ({escape(series[result.subject])})" if result.subject in series else ""),
                 _value(result.value, result.indicator),
                 _uncertainty(result.uncertainty),
-                _code(result.classification),
+                _label(result.classification, result.synthetic),
                 f"{result.method_id} {result.method_version}",
                 _basis(result),
                 _ids(result.evidence_ids),
@@ -465,7 +469,7 @@ def _comparison(r: SiteReport) -> list[str]:
         cells = []
         for cell in row.cells:
             text = _value(cell.value, row.indicator)
-            if cell.classification is Classification.SYNTHETIC:
+            if cell.synthetic:
                 text += f" **{_t('synthetic')}**"
             if cell.difference_from_baseline is not None:
                 d = cell.difference_from_baseline

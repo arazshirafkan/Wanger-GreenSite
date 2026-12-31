@@ -115,6 +115,7 @@ class SiteView(View):
     location: GeographicPoint | None
     location_classification: Classification
     location_evidence_ids: tuple[str, ...]
+    location_synthetic: bool
     time_zone: str | None
     status: RecordStatus
     created_at: datetime
@@ -132,6 +133,7 @@ class BoundaryView(View):
     verification: BoundaryVerification
     created_at: datetime
     position_uncertainty: Uncertainty
+    synthetic: bool
 
 
 class EvidenceView(View):
@@ -171,6 +173,7 @@ class ObservationView(View):
     observed_at: datetime | None
     uncertainty: Uncertainty
     quality_notes: str | None
+    synthetic: bool
     created_at: datetime
 
 
@@ -213,6 +216,7 @@ class ClimateSeriesView(View):
     uncertainty: Uncertainty
     quality_notes: str | None
     transformations: tuple[TransformationStep, ...]
+    synthetic: bool
     created_at: datetime
 
 
@@ -274,6 +278,7 @@ class ResultView(View):
     value: Quantity | Unknown | datetime
     uncertainty: ResultUncertainty
     classification: Classification
+    synthetic: bool
     flags: tuple[QualityFlag, ...]
     method_id: str
     method_version: str

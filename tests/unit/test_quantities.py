@@ -94,7 +94,6 @@ def test_invalid_uncertainty_is_rejected() -> None:
         ([C.MEASURED, C.ASSUMED], C.ESTIMATED),
         ([C.UNKNOWN], C.ESTIMATED),
         ([], C.ESTIMATED),
-        ([C.ASSUMED, C.SYNTHETIC, C.MEASURED], C.SYNTHETIC),
     ],
 )
 def test_derived_classification(inputs: list[C], expected: C) -> None:

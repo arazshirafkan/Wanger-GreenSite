@@ -12,7 +12,6 @@ from wanger_greensite.domain.geometry import (
     Ring,
     TransformedBoundary,
 )
-from wanger_greensite.domain.quality import Classification
 
 
 def parse_geojson(document: object) -> tuple[BoundaryGeometry, CoordinateReference | None]:
@@ -144,7 +143,7 @@ def boundary_feature(boundary: SiteBoundary, converted: TransformedBoundary) -> 
             "revision": boundary.revision,
             "source_crs": str(boundary.crs),
             "classification": boundary.classification.value,
-            "synthetic": boundary.classification is Classification.SYNTHETIC,
+            "synthetic": boundary.synthetic,
             "evidence_ids": list(boundary.evidence_ids),
             "transformation": {
                 "operation": applied.operation,

@@ -95,7 +95,7 @@ def test_partial_days_have_no_daily_mean() -> None:
         (epw(changes={5: {3: "25"}}), "hour must be"),
         (epw(changes={5: {1: "13"}}), "date is not valid"),
         (epw(changes={5: {1: "1.5"}}), "whole numbers"),
-        (epw(changes={5: {0: "1e300"}}), "date is not valid"),
+        (epw(changes={5: {0: "1e300"}}), "too large"),
         (epw().replace(",0,0,0,0,0", ""), "too few columns"),
         (epw(days=1).rsplit("\r\n", 2)[0], "between 24"),
         (epw().replace(",1.0,100.0", ",99,100.0"), "time zone"),

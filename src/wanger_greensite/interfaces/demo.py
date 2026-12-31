@@ -55,7 +55,8 @@ def create_demo(services: Services) -> str:
             "provider": "Wanger GreenSite demo",
         },
     )
-    synthetic = {"classification": Classification.SYNTHETIC, "evidence_ids": (evidence.id,)}
+    # Every record that uses this source is marked as synthetic.
+    source = {"evidence_ids": (evidence.id,)}
     site = services.sites.register(
         project.id, {"name": "Synthetic demo site", "time_zone": "Etc/GMT-1"}
     )
@@ -63,7 +64,7 @@ def create_demo(services: Services) -> str:
         site.id,
         _BOUNDARY,
         CoordinateReference("EPSG", "25832"),
-        Classification.SYNTHETIC,
+        Classification.ASSUMED,
         (evidence.id,),
     )
     for elevation in (101.0, 104.0):
@@ -72,7 +73,8 @@ def create_demo(services: Services) -> str:
             {
                 "observed_property": ObservedProperty.ELEVATION,
                 "value": Quantity(elevation, Unit.METRE),
-                **synthetic,
+                "classification": Classification.ESTIMATED,
+                **source,
             },
         )
     services.sites.register_climate_series(
@@ -86,7 +88,8 @@ def create_demo(services: Services) -> str:
             "interval_minutes": 1440,
             "values": (2.0, 4.0, None, 1.0, 0.0, -1.0, 3.0),
             "measurement_location": "Synthetic; no real station",
-            **synthetic,
+            "classification": Classification.MODELLED,
+            **source,
         },
     )
     services.sites.register_assumption(

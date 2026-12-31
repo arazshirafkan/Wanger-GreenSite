@@ -34,7 +34,7 @@ uv run greensite project create "Synthetic example" --country DE
 uv run greensite evidence PROJECT_ID --source "Synthetic example" --type dataset --synthetic
 uv run greensite site add PROJECT_ID "Synthetic site" --time-zone Europe/Berlin
 uv run greensite boundary import SITE_ID examples/boundary.geojson --crs EPSG:4326 \
-  --classification synthetic --evidence EVIDENCE_ID
+  --classification estimated --evidence EVIDENCE_ID
 uv run greensite scenario SITE_ID "Short block" --synthetic --reason "Example" \
   --parameter building_length=20m --parameter building_width=12m \
   --parameter floor_count=3 --parameter floor_to_floor_height=3m

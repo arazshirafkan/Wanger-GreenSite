@@ -6,15 +6,14 @@
 
 ## Context
 
-Project policy requires explicit classification, units, unknowns, and uncertainty. An earlier draft of this ADR proposed making *synthetic* a separate marker. The owner's V1 instruction and `docs/DATA_POLICY.md` both list it as a classification, so that proposal was dropped.
+Project policy requires explicit classification, units, unknowns, and uncertainty. Version 1.0.0-rc1 had *synthetic* as one of the classifications, as the V1 instruction listed it. The owner's finalization instruction asks for independent dimensions, so that synthetic data keeps its actual epistemic category. This version follows it.
 
 ## Proposed decision
 
-1. **Classification** is exactly one of measured, observed, modelled, estimated, assumed, synthetic, or unknown.
-2. **Evidence** also carries a synthetic marker. A value linked to synthetic evidence must be classified as synthetic.
+1. **Classification** is exactly one of measured, observed, modelled, estimated, assumed, or unknown. It says how the value came to be known.
+2. **Synthetic** is a separate marker on evidence, records, and results. A record linked to synthetic evidence is marked automatically, and nobody can remove the marker while the source is synthetic. Any synthetic input marks the result.
 3. **Derived values** are classified from their inputs:
-   - any synthetic input gives *synthetic*;
-   - otherwise any assumed, estimated, or unknown input gives *estimated*;
+   - any assumed, estimated, or unknown input gives *estimated*;
    - otherwise the result is *modelled*.
 
    A calculation never gives *measured* or *observed*. Run parameters, such as the date asked about, do not count as inputs here.
@@ -25,7 +24,7 @@ Project policy requires explicit classification, units, unknowns, and uncertaint
 
 ## Consequences
 
-- A synthetic value cannot also say which real classification it stands in for.
+- Older databases and exports are rewritten. What an old synthetic record stood in for was never stored, so it becomes *unknown* and keeps the marker. It is not guessed.
 - Propagation covers massing, climate means and totals, and site area, perimeter, and coverage. Errors of boundary vertices are treated as independent.
 - Pint is not needed. Reconsider it when methods need compound-unit algebra.
 

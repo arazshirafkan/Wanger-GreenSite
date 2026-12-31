@@ -231,6 +231,10 @@ export const evidenceField = (evidence, name = "evidence_ids", value = []) => ({
   none: t("No source is registered yet. Add one on the project page."),
 });
 
+/** Whether a record was made up. A record with an invented source is marked in any case. */
+export const invented = (name = "synthetic", value = false) => ({ name, value, type: "check",
+  label: t("This is invented for an example") });
+
 /** Two numbers that only make sense together, as a point or null. */
 export function point(latitude, longitude) {
   if ((latitude === null) !== (longitude === null)) {

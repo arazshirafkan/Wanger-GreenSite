@@ -18,7 +18,6 @@ from wanger_greensite.domain.errors import (
     VersionConflictError,
 )
 from wanger_greensite.domain.geometry import GeographicPoint, SoftwareVersion
-from wanger_greensite.domain.quality import Classification
 from wanger_greensite.ports.geospatial import GeospatialProcessor
 from wanger_greensite.ports.persistence import Repository, UnitOfWork, UnitOfWorkFactory
 from wanger_greensite.ports.runtime import Clock, IdFactory
@@ -69,23 +68,26 @@ def check_evidence(
     uow: UnitOfWork,
     project_id: str,
     evidence_ids: Iterable[str],
-    classification: Classification | None = None,
+    synthetic: bool | None = None,
 ) -> tuple[str, ...]:
-    """Require evidence from the same project, and keep synthetic labels intact."""
+    """Require evidence from the same project, and keep synthetic labels intact.
+
+    ``synthetic`` is the marker of the record that uses the evidence. Leave it out for a
+    record that has none.
+    """
     ids = tuple(dict.fromkeys(evidence_ids))
     for evidence_id in ids:
         evidence = uow.evidence.get(evidence_id)
         if evidence.project_id != project_id:
             raise ConflictError("The evidence belongs to a different project.")
-        if (
-            evidence.synthetic
-            and classification is not None
-            and classification is not Classification.SYNTHETIC
-        ):
-            raise InvalidValueError(
-                "A value based on synthetic evidence must be classified as synthetic."
-            )
+        if evidence.synthetic and synthetic is False:
+            raise InvalidValueError("A record based on synthetic evidence must be marked so.")
     return ids
+
+
+def is_synthetic(uow: UnitOfWork, evidence_ids: Iterable[str], stated: bool) -> bool:
+    """A record is synthetic if someone says so, or if one of its sources is."""
+    return stated or any(uow.evidence.get(e).synthetic for e in evidence_ids)
 
 
 def apply_changes[T: (Project, Site, Assumption)](

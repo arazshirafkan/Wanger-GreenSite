@@ -194,10 +194,9 @@ def _export(s: Any, o: Options) -> None:
 
 
 def _import(s: Any, o: Options) -> object:
-    from wanger_greensite.reporting.model import ProjectExport
-    from wanger_greensite.shared.serialization import from_jsonable
+    from wanger_greensite.interfaces.schemas import read_export
 
-    return s.transfer.import_project(from_jsonable(ProjectExport, _read_json(o.file)))
+    return s.transfer.import_project(read_export(_read_json(o.file)))
 
 
 def _add_site(s: Any, o: Options) -> object:
@@ -208,6 +207,7 @@ def _add_site(s: Any, o: Options) -> object:
         values["location"] = dict(zip(("latitude", "longitude"), o.location, strict=True))
         values["location_classification"] = o.classification
         values["location_evidence_ids"] = o.evidence
+        values["location_synthetic"] = o.synthetic
     return s.sites.register(o.project_id, SiteCreate.model_validate(values).fields())
 
 
@@ -226,6 +226,7 @@ def _import_boundary(s: Any, o: Options) -> object:
         "crs": o.crs,
         "classification": o.classification,
         "evidence_ids": o.evidence,
+        "synthetic": o.synthetic,
     }
     if o.position_uncertainty is not None:
         width = {"magnitude": o.position_uncertainty, "unit": "m"}
@@ -237,8 +238,10 @@ def _import_boundary(s: Any, o: Options) -> object:
         body.classification,
         body.evidence_ids,
         body.position_uncertainty,
+        body.synthetic,
     )
-    return _brief([boundary], "id", "revision", "crs", "classification", "verification")[0]
+    shown = ("id", "revision", "crs", "classification", "synthetic", "verification")
+    return _brief([boundary], *shown)[0]
 
 
 def _export_boundary(s: Any, o: Options) -> None:
@@ -259,7 +262,7 @@ def _read_text(path: Path) -> str:
 
 def _import_climate(s: Any, o: Options, body: Any) -> object:
     stored = s.sites.register_climate_set(o.site_id, body.records())
-    return _brief(stored, "id", "name", "start", "interval_minutes", "classification")
+    return _brief(stored, "id", "name", "start", "interval_minutes", "classification", "synthetic")
 
 
 def _import_epw(s: Any, o: Options) -> object:
@@ -269,6 +272,7 @@ def _import_epw(s: Any, o: Options) -> object:
         "content": _read_text(o.file),
         "classification": o.classification,
         "evidence_ids": o.evidence,
+        "synthetic": o.synthetic,
         "daily_means": o.daily_means,
         "nominal_year": o.nominal_year,
     }
@@ -285,6 +289,7 @@ def _import_csv(s: Any, o: Options) -> object:
             "content": _read_text(o.file),
             "classification": o.classification,
             "evidence_ids": o.evidence,
+            "synthetic": o.synthetic,
             "time_column": o.time_column,
             "value_column": o.value_column,
             "utc_offset": o.utc_offset,
@@ -450,6 +455,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--classification", choices=list(Classification), default="unknown")
         command.add_argument(
             "--evidence", action="append", default=[], metavar="ID", help="may be repeated"
+        )
+        command.add_argument(
+            "--synthetic", action="store_true", help="invented; implied by a synthetic source"
         )
 
     for name in ("init", "migrate"):

@@ -310,6 +310,11 @@
       ],
       "title": "Subject"
      },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "uncertainty": {
       "$ref": "#/components/schemas/ResultUncertainty",
       "default": {
@@ -778,6 +783,12 @@
        "kind": "not_stated"
       },
       "description": "Of each horizontal coordinate, with independent errors between vertices."
+     },
+     "synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Synthetic",
+      "type": "boolean"
      }
     },
     "required": [
@@ -1008,6 +1019,10 @@
       "title": "Site Id",
       "type": "string"
      },
+     "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "verification": {
       "$ref": "#/components/schemas/BoundaryVerification"
      }
@@ -1022,20 +1037,20 @@
      "evidence_ids",
      "verification",
      "created_at",
-     "position_uncertainty"
+     "position_uncertainty",
+     "synthetic"
     ],
     "title": "BoundaryView",
     "type": "object"
    },
    "Classification": {
-    "description": "How a value came to be known. See docs/DATA_POLICY.md.",
+    "description": "How a value came to be known. See docs/DATA_POLICY.md.\n\nWhether the value was invented is a separate question. Records answer it with\n``synthetic``, so that an invented measurement is still told from an invented estimate.",
     "enum": [
      "measured",
      "observed",
      "modelled",
      "estimated",
      "assumed",
-     "synthetic",
      "unknown"
     ],
     "title": "Classification",
@@ -1128,6 +1143,11 @@
      },
      "statistic": {
       "$ref": "#/components/schemas/SampleStatistic"
+     },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "transformations": {
       "default": [],
@@ -1261,6 +1281,12 @@
      },
      "statistic": {
       "$ref": "#/components/schemas/SampleStatistic"
+     },
+     "synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "transformations": {
       "default": [],
@@ -1406,6 +1432,10 @@
      "statistic": {
       "$ref": "#/components/schemas/SampleStatistic"
      },
+     "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "transformations": {
       "items": {
        "$ref": "#/components/schemas/TransformationStep"
@@ -1442,7 +1472,8 @@
      "aggregation_method",
      "uncertainty",
      "quality_notes",
-     "transformations"
+     "transformations",
+     "synthetic"
     ],
     "title": "ClimateSeriesSummary",
     "type": "object"
@@ -1543,6 +1574,10 @@
      "statistic": {
       "$ref": "#/components/schemas/SampleStatistic"
      },
+     "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "transformations": {
       "items": {
        "$ref": "#/components/schemas/TransformationStep"
@@ -1595,6 +1630,7 @@
      "uncertainty",
      "quality_notes",
      "transformations",
+     "synthetic",
      "created_at"
     ],
     "title": "ClimateSeriesView",
@@ -1668,6 +1704,11 @@
      "scenario_id": {
       "title": "Scenario Id",
       "type": "string"
+     },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "uncertainty": {
       "anyOf": [
@@ -2007,6 +2048,12 @@
      },
      "statistic": {
       "$ref": "#/components/schemas/SampleStatistic"
+     },
+     "synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "time_column": {
       "title": "Time Column",
@@ -2400,6 +2447,12 @@
        }
       ],
       "title": "Quality Notes"
+     },
+     "synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "variables": {
       "default": [
@@ -3596,6 +3649,11 @@
      "reference": {
       "title": "Reference",
       "type": "string"
+     },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
      }
     },
     "required": [
@@ -3974,6 +4032,11 @@
       ],
       "title": "Statement"
      },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "uncertainty": {
       "$ref": "#/components/schemas/Uncertainty",
       "default": {
@@ -4072,6 +4135,12 @@
        }
       ],
       "title": "Statement"
+     },
+     "synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "uncertainty": {
       "$ref": "#/components/schemas/Uncertainty",
@@ -4174,6 +4243,10 @@
       ],
       "title": "Statement"
      },
+     "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "uncertainty": {
       "$ref": "#/components/schemas/Uncertainty"
      },
@@ -4204,6 +4277,7 @@
      "observed_at",
      "uncertainty",
      "quality_notes",
+     "synthetic",
      "created_at"
     ],
     "title": "ObservationView",
@@ -5386,6 +5460,10 @@
       ],
       "title": "Subject"
      },
+     "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "uncertainty": {
       "$ref": "#/components/schemas/ResultUncertainty"
      },
@@ -5412,6 +5490,7 @@
      "value",
      "uncertainty",
      "classification",
+     "synthetic",
      "flags",
      "method_id",
      "method_version",
@@ -5935,6 +6014,11 @@
       "title": "Location Evidence Ids",
       "type": "array"
      },
+     "location_synthetic": {
+      "default": false,
+      "title": "Location Synthetic",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -6028,6 +6112,11 @@
       "title": "Site Id",
       "type": "string"
      },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
+     },
      "verification": {
       "$ref": "#/components/schemas/BoundaryVerification"
      }
@@ -6083,6 +6172,12 @@
       "maxItems": 100,
       "title": "Location Evidence Ids",
       "type": "array"
+     },
+     "location_synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Location Synthetic",
+      "type": "boolean"
      },
      "name": {
       "title": "Name",
@@ -6399,6 +6494,12 @@
       "title": "Location Evidence Ids",
       "type": "array"
      },
+     "location_synthetic": {
+      "default": false,
+      "description": "Invented for a test or an example. A record with a synthetic source is always marked.",
+      "title": "Location Synthetic",
+      "type": "boolean"
+     },
      "name": {
       "default": "",
       "title": "Name",
@@ -6469,6 +6570,10 @@
       "title": "Location Evidence Ids",
       "type": "array"
      },
+     "location_synthetic": {
+      "title": "Location Synthetic",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -6510,6 +6615,7 @@
      "location",
      "location_classification",
      "location_evidence_ids",
+     "location_synthetic",
      "time_zone",
      "status",
      "created_at",
@@ -6636,6 +6742,11 @@
      "site_id": {
       "title": "Site Id",
       "type": "string"
+     },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
      },
      "time_zone": {
       "title": "Time Zone",

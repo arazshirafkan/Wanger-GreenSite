@@ -6,14 +6,17 @@ from enum import StrEnum
 
 
 class Classification(StrEnum):
-    """How a value came to be known. See docs/DATA_POLICY.md."""
+    """How a value came to be known. See docs/DATA_POLICY.md.
+
+    Whether the value was invented is a separate question. Records answer it with
+    ``synthetic``, so that an invented measurement is still told from an invented estimate.
+    """
 
     MEASURED = "measured"
     OBSERVED = "observed"
     MODELLED = "modelled"
     ESTIMATED = "estimated"
     ASSUMED = "assumed"
-    SYNTHETIC = "synthetic"
     UNKNOWN = "unknown"
 
 
@@ -67,13 +70,10 @@ class QualityFlag:
 def classify_derived(inputs: Iterable[Classification]) -> Classification:
     """Classify a calculated value from its inputs.
 
-    A calculation never produces a measured or observed value. Any synthetic
-    input makes the result synthetic; any assumed, estimated, or unclassified
-    input makes it an estimate.
+    A calculation never produces a measured or observed value. Any assumed,
+    estimated, or unclassified input makes it an estimate.
     """
     present = set(inputs)
-    if Classification.SYNTHETIC in present:
-        return Classification.SYNTHETIC
     weak = {Classification.ASSUMED, Classification.ESTIMATED, Classification.UNKNOWN}
     if present & weak or not present:
         return Classification.ESTIMATED

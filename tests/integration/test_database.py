@@ -1,6 +1,8 @@
+import json
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -112,6 +114,38 @@ def test_database_of_version_0_1_0_is_upgraded(tmp_path: Path) -> None:
     # The stored boundary has no sensitivity, and states no uncertainty either.
     assert isinstance(old_boundary.uncertainty, UncertaintyNotPropagated)
     services.engine.dispose()
+
+
+def test_database_of_version_1_0_0_rc1_is_upgraded_and_restored(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    script = (Path(__file__).parents[1] / "data/v1_0_0_rc1_demo.sql").read_text()
+
+    def documents() -> dict[str, list[Any]]:
+        with sqlite3.connect(path) as db:
+            tables = ("sites", "boundaries", "observations", "climate_series", "analysis_runs")
+            return {
+                t: [json.loads(d) for (d,) in db.execute(f"SELECT document FROM {t}")]  # noqa: S608
+                for t in (*tables, "record_changes")
+            }
+
+    with sqlite3.connect(path) as old:
+        old.executescript(script)
+        # A record that is already damaged must not stop the upgrade.
+        old.execute("UPDATE observations SET document = '[]' WHERE sequence = 1")
+    before = documents()
+    services = build_services(Settings(database_url=f"sqlite:///{path}"))
+    (project,) = services.projects.list_projects(limit=10, offset=0).items
+    (site,) = services.sites.list_sites(project.id, limit=10, offset=0).items
+    assert services.reports.site_report(site.id).contains_synthetic_data
+    history = services.analysis.history(site.id)
+    assert history and all(h.currency is Currency.CURRENT for h in history)
+    assert "synthetic" not in {s["classification"] for s in documents()["boundaries"]}
+    with services.engine.begin() as connection:
+        config = migration_config()
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0002")
+    services.engine.dispose()
+    assert documents() == before
 
 
 def test_downgrade_restores_the_first_schema(url: str) -> None:

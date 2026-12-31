@@ -27,6 +27,7 @@ class ComparisonCell:
     note: str | None = None
     classification: Classification | None = None
     uncertainty: ResultUncertainty | None = None
+    synthetic: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -29,8 +29,8 @@ from wanger_greensite.domain.geometry import GeographicPoint, SoftwareVersion
 from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import Quantity, Uncertainty, Unit
 
-REPORT_SCHEMA_VERSION = "2.0"
-EXPORT_SCHEMA_VERSION = "2.0"
+REPORT_SCHEMA_VERSION = "3.0"
+EXPORT_SCHEMA_VERSION = "3.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +56,7 @@ class ClimateSeriesSummary:
     uncertainty: Uncertainty
     quality_notes: str | None
     transformations: tuple[TransformationStep, ...]
+    synthetic: bool
 
 
 @dataclass(frozen=True, slots=True)

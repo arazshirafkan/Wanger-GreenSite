@@ -147,9 +147,10 @@ def _input_changes(used: InputReference, present: PresentInputs) -> Iterable[str
             yield "The site has a boundary now, which replaces the stated location."
         elif site.location is None or used.description != describe_location(site.location):
             yield "The site location has changed."
-        elif (used.classification, used.evidence_ids) != (
+        elif (used.classification, used.evidence_ids, used.synthetic) != (
             site.location_classification,
             site.location_evidence_ids,
+            site.location_synthetic,
         ):
             yield "The source of the site location has changed."
     elif used.kind is InputKind.PARAMETER and used.reference == "time_zone":

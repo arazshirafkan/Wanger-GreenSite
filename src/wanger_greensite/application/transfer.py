@@ -129,27 +129,26 @@ class TransferService:
         return project
 
     def _add_site(self, uow: UnitOfWork, project_id: str, export: SiteExport) -> None:
-        def check(ids: tuple[str, ...], classification: Classification) -> None:
-            check_evidence(uow, project_id, ids, classification)
+        def check(ids: tuple[str, ...], synthetic: bool) -> None:
+            check_evidence(uow, project_id, ids, synthetic)
 
         site = export.site
         require_source(site.location_classification, site.location_evidence_ids, "location")
-        check(site.location_evidence_ids, site.location_classification)
+        check(site.location_evidence_ids, site.location_synthetic)
         uow.sites.add(site)
         for boundary in export.boundaries:
             require_source(boundary.classification, boundary.evidence_ids, "boundary")
-            check(boundary.evidence_ids, boundary.classification)
+            check(boundary.evidence_ids, boundary.synthetic)
             self._check_measures(boundary)
             uow.boundaries.add(boundary)
         for observation in export.observations:
-            check(observation.evidence_ids, observation.classification)
+            check(observation.evidence_ids, observation.synthetic)
             uow.observations.add(observation)
         for assumption in export.assumptions:
-            label = Classification.SYNTHETIC if assumption.synthetic else Classification.ASSUMED
-            check(assumption.evidence_ids, label)
+            check(assumption.evidence_ids, assumption.synthetic)
             uow.assumptions.add(assumption)
         for series in export.climate_series:
-            check(series.evidence_ids, series.classification)
+            check(series.evidence_ids, series.synthetic)
             uow.climate_series.add(series)
         for scenario in export.scenarios:
             uow.scenarios.add(scenario)
@@ -228,11 +227,23 @@ def _check_structure(export: ProjectExport) -> None:
         edited |= {s.site.id, *(a.id for a in s.assumptions)}
         scenarios |= {x.id for x in s.scenarios}
         runs |= {r.id for r in s.analysis_runs}
-        _check_runs(s)
+        revisions = [b.revision for b in s.boundaries]
+        _require(
+            revisions == list(range(1, len(revisions) + 1)),
+            "The boundary revisions are incomplete or not in order.",
+        )
+        _check_runs(s, evidence)
     _require(all(_ID.fullmatch(i) for i in ids), "An identifier is not well formed.")
     _require(len(ids) == len(set(ids)), "An identifier is used twice.")
     _require(set(owners) <= {project_id}, "A record names another project.")
     _require({c.record_id for c in export.changes} <= edited, "A change has no record.")
+    versions = {project_id: export.project.version}
+    versions |= {s.site.id: s.site.version for s in export.sites}
+    versions |= {a.id: a.version for s in export.sites for a in s.assumptions}
+    _require(
+        all(1 < c.version <= versions[c.record_id] for c in export.changes),
+        "A change has a version that its record never had.",
+    )
     _require(
         _known((e.supersedes_id for e in export.evidence), evidence)
         and _known((d.scenario_id for d in export.decisions), scenarios)
@@ -241,30 +252,42 @@ def _check_structure(export: ProjectExport) -> None:
     )
 
 
-def _check_runs(export: SiteExport) -> None:
-    labels: dict[tuple[InputKind, str], Classification] = {
-        (InputKind.BOUNDARY, b.id): b.classification for b in export.boundaries
+def _check_runs(export: SiteExport, evidence: set[str]) -> None:
+    labels: dict[tuple[InputKind, str], tuple[Classification, bool]] = {
+        (InputKind.BOUNDARY, b.id): (b.classification, b.synthetic) for b in export.boundaries
     }
-    labels |= {(InputKind.CLIMATE_SERIES, c.id): c.classification for c in export.climate_series}
     labels |= {
-        (InputKind.SCENARIO, s.id): Classification.SYNTHETIC
-        if s.synthetic
-        else Classification.ASSUMED
-        for s in export.scenarios
+        (InputKind.CLIMATE_SERIES, c.id): (c.classification, c.synthetic)
+        for c in export.climate_series
+    }
+    labels |= {
+        (InputKind.SCENARIO, s.id): (Classification.ASSUMED, s.synthetic) for s in export.scenarios
     }
     stored = (InputKind.BOUNDARY, InputKind.CLIMATE_SERIES, InputKind.SCENARIO)
     scenarios = {s.id for s in export.scenarios}
     for run in export.analysis_runs:
         _require(_known([run.scenario_id], scenarios), "A run refers to an unknown scenario.")
+        inputs = [i for e in run.executions for i in e.inputs]
+        inputs += [i for r in run.results for i in r.inputs]
+        _require(
+            all(
+                set(i.evidence_ids) <= evidence
+                and (i.kind not in stored or (i.kind, i.reference) in labels)
+                and (i.kind is not InputKind.SITE or i.reference == export.site.id)
+                for i in inputs
+            ),
+            "A run refers to an input or a source that is not in the export.",
+        )
         for result in run.results:
             used = [i for i in result.inputs if i.kind is not InputKind.PARAMETER]
             _require(
                 all(
-                    labels.get((i.kind, i.reference)) is i.classification
+                    labels.get((i.kind, i.reference)) == (i.classification, i.synthetic)
                     for i in used
                     if i.kind in stored
                 )
-                and result.classification is classify_derived(i.classification for i in used),
+                and result.classification is classify_derived(i.classification for i in used)
+                and result.synthetic is any(i.synthetic for i in used),
                 f"The labels of result {result.id} do not match its inputs.",
             )
 

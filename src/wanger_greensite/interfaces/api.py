@@ -231,7 +231,7 @@ def _routes(s: Services) -> APIRouter:
         s.projects.delete(project_id, confirm_name)
 
     @r.post("/projects/import", status_code=201, tags=["projects"])
-    def import_project(body: ProjectExport) -> views.ProjectView:
+    def import_project(body: schemas.ExportDocument) -> views.ProjectView:
         """Import a document from the project export. It keeps its identifiers."""
         return views.ProjectView.of(s.transfer.import_project(body))
 
@@ -303,6 +303,7 @@ def _routes(s: Services) -> APIRouter:
                 body.classification,
                 body.evidence_ids,
                 body.position_uncertainty,
+                body.synthetic,
             )
         )
 

@@ -1,7 +1,7 @@
 """Use cases that create, read, and update project records."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from wanger_greensite.application.context import (
@@ -9,6 +9,7 @@ from wanger_greensite.application.context import (
     Page,
     apply_changes,
     check_evidence,
+    is_synthetic,
     read_page,
 )
 from wanger_greensite.domain.entities import (
@@ -53,7 +54,17 @@ def require_source(
 
 def _check_location_source(uow: UnitOfWork, site: Site) -> None:
     require_source(site.location_classification, site.location_evidence_ids, "location")
-    check_evidence(uow, site.project_id, site.location_evidence_ids, site.location_classification)
+    check_evidence(uow, site.project_id, site.location_evidence_ids, site.location_synthetic)
+
+
+def _marked[T: (SiteBoundary, Observation, Assumption, ClimateSeries)](
+    uow: UnitOfWork, project_id: str, record: T
+) -> T:
+    """Mark a record as synthetic if one of its sources is."""
+    check_evidence(uow, project_id, record.evidence_ids)
+    synthetic = is_synthetic(uow, record.evidence_ids, record.synthetic)
+    marked: T = replace(record, synthetic=synthetic)
+    return marked
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +167,10 @@ class SiteService:
                 updated_at=now,
                 **fields,
             )
+            check_evidence(uow, project_id, site.location_evidence_ids)
+            stated = site.location_synthetic
+            synthetic = is_synthetic(uow, site.location_evidence_ids, stated)
+            site = replace(site, location_synthetic=synthetic)
             _check_location_source(uow, site)
             uow.sites.add(site)
             uow.commit()
@@ -176,9 +191,17 @@ class SiteService:
             unsourced = {
                 "location_classification": Classification.UNKNOWN,
                 "location_evidence_ids": (),
+                "location_synthetic": False,
             }
             changes = {**unsourced, **changes}
         with self.context.unit_of_work(write=True) as uow:
+            if {"location_synthetic", "location_evidence_ids"} & set(changes):
+                present = uow.sites.get_for_update(site_id)
+                sources = changes.get("location_evidence_ids", present.location_evidence_ids)
+                stated = changes.get("location_synthetic", present.location_synthetic)
+                check_evidence(uow, present.project_id, sources)
+                synthetic = is_synthetic(uow, sources, stated)
+                changes = {**changes, "location_synthetic": synthetic}
             site = apply_changes(self.context, uow, uow.sites, site_id, changes, expected_version)
             _check_location_source(uow, site)
             uow.commit()
@@ -197,13 +220,14 @@ class SiteService:
         classification: Classification,
         evidence_ids: tuple[str, ...],
         position_uncertainty: Uncertainty = NOT_STATED,
+        synthetic: bool = False,
     ) -> SiteBoundary:
         """Verify the geometry and store it as a new revision."""
         require_source(classification, evidence_ids, "boundary")
         with self.context.unit_of_work(write=True) as uow:
             # The lock gives simultaneous uploads one revision each.
             site = uow.sites.get_for_update(site_id)
-            evidence = check_evidence(uow, site.project_id, evidence_ids, classification)
+            evidence = check_evidence(uow, site.project_id, evidence_ids)
             previous = uow.boundaries.latest(site_id)
             boundary = SiteBoundary(
                 id=self.context.new_id(),
@@ -216,6 +240,7 @@ class SiteService:
                 verification=self.geospatial.verify(geometry, crs, site.location),
                 created_at=self.context.clock(),
                 position_uncertainty=position_uncertainty,
+                synthetic=is_synthetic(uow, evidence, synthetic),
             )
             uow.boundaries.add(boundary)
             uow.commit()
@@ -249,9 +274,7 @@ class SiteService:
                 created_at=self.context.clock(),
                 **fields,
             )
-            check_evidence(
-                uow, site.project_id, observation.evidence_ids, observation.classification
-            )
+            observation = _marked(uow, site.project_id, observation)
             uow.observations.add(observation)
             uow.commit()
         return observation
@@ -270,12 +293,7 @@ class SiteService:
                 created_at=self.context.clock(),
                 **fields,
             )
-            check_evidence(
-                uow,
-                site.project_id,
-                assumption.evidence_ids,
-                Classification.SYNTHETIC if assumption.synthetic else Classification.ASSUMED,
-            )
+            assumption = _marked(uow, site.project_id, assumption)
             uow.assumptions.add(assumption)
             uow.commit()
         return assumption
@@ -320,7 +338,7 @@ class SiteService:
                 )
                 if series.classification is Classification.ASSUMED:
                     raise InvalidValueError("A climate series cannot be classified as assumed.")
-                check_evidence(uow, site.project_id, series.evidence_ids, series.classification)
+                series = _marked(uow, site.project_id, series)
                 uow.climate_series.add(series)
                 added.append(series)
             uow.commit()

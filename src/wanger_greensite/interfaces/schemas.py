@@ -2,9 +2,16 @@
 
 import hashlib
 from datetime import date, datetime, timezone
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    model_validator,
+)
 
 from wanger_greensite import __version__
 from wanger_greensite.adapters.climate_files import EPW_VARIABLES, read_csv_samples, read_epw
@@ -35,6 +42,9 @@ from wanger_greensite.domain.quantities import (
     Unit,
     Unknown,
 )
+from wanger_greensite.reporting.model import ProjectExport
+from wanger_greensite.shared.text import require_storable_text
+from wanger_greensite.shared.upgrade import upgrade_export
 
 
 class RequestModel(BaseModel):
@@ -42,24 +52,8 @@ class RequestModel(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _require_encodable_text(cls, body: Any) -> Any:
-        """Reject lone surrogates and null characters, which databases cannot store."""
-        pending = [body]
-        while pending:
-            item = pending.pop()
-            if isinstance(item, str):
-                try:
-                    item.encode()
-                except UnicodeEncodeError as error:
-                    raise ValueError("Text contains invalid Unicode.") from error
-                if "\0" in item:
-                    raise ValueError("Text contains a null character.")
-            elif isinstance(item, dict):
-                pending.extend(item.keys())
-                pending.extend(item.values())
-            elif isinstance(item, list):
-                pending.extend(item)
-        return body
+    def _require_storable_text(cls, body: Any) -> Any:
+        return require_storable_text(body)
 
     def fields(self) -> dict[str, Any]:
         """Return all fields, keeping nested domain values as objects."""
@@ -69,6 +63,21 @@ class RequestModel(BaseModel):
         """Return only the fields present in the request, for partial updates."""
         sent = self.model_fields_set - {"expected_version"}
         return {name: getattr(self, name) for name in sent}
+
+
+SYNTHETIC_HELP = (
+    "Invented for a test or an example. A record with a synthetic source is always marked."
+)
+
+# The last validator runs first. Exports of the former schema are rewritten.
+type ExportDocument = Annotated[
+    ProjectExport, BeforeValidator(upgrade_export), BeforeValidator(require_storable_text)
+]
+_EXPORT: TypeAdapter[ProjectExport] = TypeAdapter(ExportDocument)
+
+
+def read_export(document: Any) -> ProjectExport:
+    return _EXPORT.validate_python(document)
 
 
 class VersionedUpdate(RequestModel):
@@ -102,6 +111,7 @@ class SiteCreate(RequestModel):
     status: RecordStatus = RecordStatus.DRAFT
     location_classification: Classification = Classification.UNKNOWN
     location_evidence_ids: tuple[str, ...] = Field((), max_length=100)
+    location_synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
 
 class SiteUpdate(SiteCreate, VersionedUpdate):
@@ -122,6 +132,7 @@ class BoundaryCreate(BoundaryInput):
         UncertaintyNotStated(),
         description="Of each horizontal coordinate, with independent errors between vertices.",
     )
+    synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
 
 def read_boundary(
@@ -169,6 +180,7 @@ class ObservationCreate(RequestModel):
     observed_at: datetime | None = None
     uncertainty: Uncertainty = UncertaintyNotStated()
     quality_notes: str | None = Field(None, max_length=4000)
+    synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
 
 class AssumptionCreate(RequestModel):
@@ -206,6 +218,7 @@ class ClimateSeriesCreate(RequestModel):
     )
     quality_notes: str | None = Field(None, max_length=4000)
     transformations: tuple[TransformationStep, ...] = Field((), max_length=100)
+    synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
 
 class ClimateFile(RequestModel):
@@ -213,6 +226,7 @@ class ClimateFile(RequestModel):
     classification: Classification
     evidence_ids: tuple[str, ...] = Field(min_length=1, max_length=100)
     quality_notes: str | None = Field(None, max_length=4000)
+    synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
     def step(self, text: str) -> TransformationStep:
         digest = hashlib.sha256(self.content.encode()).hexdigest()
@@ -260,6 +274,7 @@ class EpwImport(ClimateFile):
                 "measurement_point": file.point,
                 "aggregation_method": series.note,
                 "quality_notes": self.quality_notes,
+                "synthetic": self.synthetic,
                 "transformations": (
                     self.step(f"Read from an EPW file. Source stated there: {file.source}"),
                 ),

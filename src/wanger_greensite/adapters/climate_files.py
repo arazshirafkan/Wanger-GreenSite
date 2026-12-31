@@ -12,7 +12,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from wanger_greensite.domain.entities import MAX_SAMPLES, ClimateVariable, SampleStatistic
+from wanger_greensite.domain.entities import (
+    MAX_SAMPLE_MAGNITUDE,
+    MAX_SAMPLES,
+    ClimateVariable,
+    SampleStatistic,
+)
 from wanger_greensite.domain.errors import InvalidValueError
 from wanger_greensite.domain.geometry import GeographicPoint
 from wanger_greensite.domain.quantities import Unit
@@ -294,4 +299,6 @@ def _number(text: str, where: str) -> float:
         value = math.nan
     if not math.isfinite(value):
         raise InvalidValueError(f"{where}: '{text.strip()[:30]}' is not a number.")
+    if abs(value) > MAX_SAMPLE_MAGNITUDE:
+        raise InvalidValueError(f"{where}: '{text.strip()[:30]}' is too large to be a value.")
     return value

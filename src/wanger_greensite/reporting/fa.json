@@ -823,7 +823,7 @@
     "The request states {0}, but the GeoJSON declares {1}.": "درخواست {0} را ذکر می‌کند، ولی GeoJSON {1} را اعلام کرده است.",
     "A typical year is composed from several years, so it is not a measurement of the stated period.": "سال نمونه از چند سال ترکیب شده است، پس اندازه‌گیری دورهٔ ذکرشده نیست.",
     "Classify it as modelled or estimated.": "آن را مدل‌شده یا برآوردشده دسته‌بندی کنید.",
-    "Text contains a null character.": "متن نویسهٔ تهی دارد.",
+    "Text contains a null character.": "متن یک نویسهٔ تهی دارد.",
     "Text contains invalid Unicode.": "متن یونیکد نامعتبر دارد.",
     "{0} is synthetic, not real site data.": "{0*} ساختگی است، نه دادهٔ زمین واقعی.",
     "{0} has no stated classification.": "دسته‌بندی {0*} ذکر نشده است.",
@@ -857,6 +857,20 @@
     "Input should be less than or equal to {0}": "باید کوچک‌تر یا مساوی {0} باشد",
     "reference": "نشانی منبع",
     "provider": "تهیه‌کننده",
-    "license": "مجوز"
+    "license": "مجوز",
+    "A record based on synthetic evidence must be marked so.": "رکوردی که بر مدرک ساختگی استوار است باید ساختگی علامت بخورد.",
+    "A record version starts at 1.": "نسخهٔ رکورد از 1 شروع می‌شود.",
+    "{0} cannot be negative.": "{0*} نمی‌تواند منفی باشد.",
+    "A sample is too large to be a climate value.": "یک نمونه بزرگ‌تر از آن است که مقدار اقلیمی باشد.",
+    "{0}: '{1}' is too large to be a value.": "{0*}: «{1}» برای یک مقدار بیش از حد بزرگ است.",
+    "{0} is outside the supported dates.": "{0*} بیرون از محدودهٔ تاریخ‌های پشتیبانی‌شده است.",
+    "{0} must be between {1}.": "{0*} باید در این بازه باشد: {1}.",
+    "0 and 100 %": "0 تا 100 %",
+    "0 and 360 degrees": "0 تا 360 درجه",
+    "0 and 90 degrees": "0 تا 90 درجه",
+    "The boundary revisions are incomplete or not in order.": "بازنگری‌های مرز کامل یا به‌ترتیب نیستند.",
+    "A change has a version that its record never had.": "یک تغییر نسخه‌ای دارد که رکورد آن هرگز نداشته است.",
+    "A run refers to an input or a source that is not in the export.": "یک اجرا به ورودی یا منبعی اشاره می‌کند که در خروجی نیست.",
+    "The export does not have the structure of schema 2.0.": "ساختار این خروجی با طرح 2.0 یکی نیست."
   }
 }

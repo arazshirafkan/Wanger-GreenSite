@@ -109,6 +109,7 @@ class InputReference:
     description: str
     classification: Classification
     evidence_ids: tuple[str, ...] = ()
+    synthetic: bool = False
 
 
 type IndicatorValue = Quantity | Unknown | datetime
@@ -130,6 +131,8 @@ class AnalysisResult:
     uncertainty: ResultUncertainty = UncertaintyNotStated()
     # Distinguishes several results for one indicator, e.g. one per series.
     subject: str | None = None
+    # At least one input was invented for a test or demonstration.
+    synthetic: bool = False
 
     @property
     def evidence_ids(self) -> tuple[str, ...]:
@@ -227,6 +230,7 @@ class SunPaths:
     time_zone: str
     max_angle_error: Quantity
     days: tuple[SunPathDay, ...]
+    synthetic: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,9 +267,9 @@ class AnalysisRun:
 
     @property
     def contains_synthetic_data(self) -> bool:
-        used = {i.classification for e in self.executions for i in e.inputs}
-        used |= {r.classification for r in self.results}
-        return Classification.SYNTHETIC in used
+        return any(i.synthetic for e in self.executions for i in e.inputs) or any(
+            r.synthetic for r in self.results
+        )
 
 
 def combine_status(statuses: list[RunStatus]) -> RunStatus:

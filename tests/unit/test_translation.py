@@ -89,11 +89,12 @@ NOT_SHOWN = {
     ". {0} absent times became missing samples",
     "wanger-greensite {0}",
     "Read from an EPW file. Source stated there: {0}",
+    # Shown in the API documentation only.
+    "Invented for a test or an example. A record with a synthetic source is always marked.",
     # Parts of longer texts, which are translated as a whole.
     "The sun stays below the horizon",
     "The sun stays above the horizon",
     "No {0}. {1} {2} solar noon.",
-    "is synthetic, not real site data",
     "has no stated classification",
     "is assumed",
     "Have a licensed surveyor confirm the boundary. ",

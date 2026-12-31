@@ -10,9 +10,11 @@ import sqlalchemy as sa
 
 from wanger_greensite.bootstrap import Services, build_services
 from wanger_greensite.domain.errors import ConflictError, DomainError, NotFoundError
+from wanger_greensite.domain.quality import Classification
 from wanger_greensite.infrastructure.database import metadata
 from wanger_greensite.infrastructure.settings import Settings
 from wanger_greensite.interfaces.demo import create_demo
+from wanger_greensite.interfaces.schemas import read_export
 from wanger_greensite.reporting.model import ProjectExport
 from wanger_greensite.shared.serialization import from_jsonable, to_jsonable
 
@@ -91,8 +93,11 @@ RESULT = (*SITE, "analysis_runs", 0, "executions", 0, "results", 0)
         set_path(*SITE, "analysis_runs", 0, "scenario_id", value="missing"),
         set_path("changes", 0, "record_id", value="missing"),
         # A synthetic record may not lose its label on the way.
-        set_path(*BOUNDARY, "classification", value="estimated"),
-        set_path(*SITE, "observations", 0, "classification", value="estimated"),
+        set_path(*BOUNDARY, "synthetic", value=False),
+        set_path(*SITE, "observations", 0, "synthetic", value=False),
+        set_path(*RESULT, "synthetic", value=False),
+        set_path(*RESULT, "inputs", 0, "synthetic", value=False),
+        set_path(*BOUNDARY, "classification", value="measured"),
         set_path(*RESULT, "classification", value="modelled"),
         set_path(*RESULT, "inputs", 0, "classification", value="measured"),
         set_path(*BOUNDARY, "verification", "measures", "area", "magnitude", value=1.0),
@@ -111,6 +116,27 @@ def test_an_inconsistent_export_is_refused_completely(
     with other.engine.connect() as connection:
         for table in metadata.sorted_tables:
             assert connection.scalar(sa.select(sa.func.count()).select_from(table)) == 0
+
+
+def test_an_export_of_version_1_0_0_rc1_is_upgraded(services: Services) -> None:
+    path = Path(__file__).parents[1] / "data/v1_0_0_rc1_export.json"
+    project = services.transfer.import_project(read_export(json.loads(path.read_text())["export"]))
+    (site,) = services.sites.list_sites(project.id, limit=10, offset=0).items
+    boundary = services.sites.list_boundaries(site.id, limit=1, offset=0).items[0]
+    # What an old synthetic record stood for was never stored, so it is not guessed.
+    assert boundary.synthetic and boundary.classification is Classification.UNKNOWN
+    results = [
+        r
+        for run in services.analysis.list_runs(site.id, limit=99, offset=0).items
+        for r in run.results
+    ]
+    assert results and all(r.synthetic for r in results)
+    assert {r.classification for r in results} == {Classification.ESTIMATED}
+    changes = services.transfer.export_project(project.id).changes
+    assert any("location_synthetic" in c.fields for c in changes)
+    broken = {"schema_version": "2.0", "sites": [{}]}
+    with pytest.raises(ValueError, match="structure"):
+        read_export(broken)
 
 
 def test_deletion_removes_every_record_of_one_project(url: str) -> None:

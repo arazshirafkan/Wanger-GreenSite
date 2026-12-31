@@ -17,7 +17,6 @@ from wanger_greensite.domain.entities import (
     SiteBoundary,
 )
 from wanger_greensite.domain.errors import InvalidRecordError
-from wanger_greensite.domain.quality import Classification
 from wanger_greensite.ports.persistence import UnitOfWork
 
 
@@ -63,12 +62,11 @@ def contains_synthetic_data(
     scenarios: tuple[Scenario, ...],
     runs: tuple[AnalysisRun, ...],
 ) -> bool:
-    classified = {site.location_classification}
-    classified |= {b.classification for b in boundaries}
-    classified |= {o.classification for o in observations}
-    classified |= {c.classification for c in climate_series}
     return (
-        Classification.SYNTHETIC in classified
+        site.location_synthetic
+        or any(b.synthetic for b in boundaries)
+        or any(o.synthetic for o in observations)
+        or any(c.synthetic for c in climate_series)
         or any(run.contains_synthetic_data for run in runs)
         or any(e.synthetic for e in evidence)
         or any(a.synthetic for a in assumptions)

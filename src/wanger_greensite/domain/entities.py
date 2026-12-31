@@ -32,7 +32,7 @@ from wanger_greensite.domain.quantities import (
     require_convertible,
     uncertainty_bounds,
 )
-from wanger_greensite.domain.validation import require_aware, require_text
+from wanger_greensite.domain.validation import require_aware, require_text, require_version
 
 
 class RecordStatus(StrEnum):
@@ -68,6 +68,7 @@ class Project:
 
     def __post_init__(self) -> None:
         require_text(self.name, "Project name", max_length=200)
+        require_version(self.version)
         if self.country is not None and not re.fullmatch(r"[A-Z]{2}", self.country):
             raise InvalidValueError("Country must be a two-letter ISO 3166-1 code.")
         if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*", self.language):
@@ -88,16 +89,20 @@ class Site:
     status: RecordStatus = RecordStatus.DRAFT
     location_classification: Classification = Classification.UNKNOWN
     location_evidence_ids: tuple[str, ...] = ()
+    location_synthetic: bool = False
     version: int = 1
 
     def __post_init__(self) -> None:
         require_text(self.name, "Site name", max_length=200)
+        require_version(self.version)
         if self.time_zone is not None and self.time_zone not in available_timezones():
             raise InvalidValueError(
                 "The time zone is not a known IANA name.", hint="For example Europe/Berlin."
             )
         if self.location is None and (
-            self.location_evidence_ids or self.location_classification is not Classification.UNKNOWN
+            self.location_evidence_ids
+            or self.location_synthetic
+            or self.location_classification is not Classification.UNKNOWN
         ):
             raise InvalidValueError("A classification or evidence needs a location.")
 
@@ -117,6 +122,8 @@ class SiteBoundary:
     created_at: datetime
     # Of each horizontal coordinate, with independent errors between vertices.
     position_uncertainty: Uncertainty = UncertaintyNotStated()
+    # Invented for a test or demonstration. The classification still says as what.
+    synthetic: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.position_uncertainty, UncertaintyInterval):
@@ -226,6 +233,14 @@ PROPERTY_DIMENSIONS: dict[ObservedProperty, Dimension] = {
     ObservedProperty.WIND_DIRECTION: Dimension.ANGLE,
 }
 
+# Lowest and highest possible value, in the unit named. Groundwater can stand above ground.
+_POSSIBLE: dict[ObservedProperty, tuple[Unit, float, float, str]] = {
+    ObservedProperty.RELATIVE_HUMIDITY: (Unit.PERCENT, 0, 100, "0 and 100 %"),
+    ObservedProperty.WIND_DIRECTION: (Unit.DEGREE, 0, 360, "0 and 360 degrees"),
+    ObservedProperty.GROUND_SLOPE: (Unit.DEGREE, 0, 90, "0 and 90 degrees"),
+}
+_NEVER_NEGATIVE = (ObservedProperty.WIND_SPEED, ObservedProperty.EXISTING_BUILDING_HEIGHT)
+
 # Expected to hold one value for the whole site, so differing values conflict.
 SITE_WIDE_PROPERTIES = frozenset({ObservedProperty.ELEVATION, ObservedProperty.GROUND_SLOPE})
 
@@ -244,6 +259,8 @@ class Observation:
     observed_at: datetime | None = None
     uncertainty: Uncertainty = UncertaintyNotStated()
     quality_notes: str | None = None
+    # Invented for a test or demonstration. The classification still says as what.
+    synthetic: bool = False
 
     def __post_init__(self) -> None:
         require_aware(self.observed_at, "Observation time")
@@ -270,14 +287,14 @@ class Observation:
         expected = PROPERTY_DIMENSIONS[self.observed_property]
         if value.dimension is not expected:
             raise UnitError(f"{self.observed_property} needs a unit of {expected}.")
-        if self.observed_property is ObservedProperty.RELATIVE_HUMIDITY and not (
-            0 <= value.to(Unit.RATIO).magnitude <= 1
-        ):
-            raise InvalidValueError("Relative humidity must be between 0 and 100 %.")
+        if self.observed_property in _POSSIBLE:
+            unit, low, high, limits = _POSSIBLE[self.observed_property]
+            if not low <= value.to(unit).magnitude <= high:
+                raise InvalidValueError(f"{self.observed_property} must be between {limits}.")
         if expected is Dimension.TEMPERATURE and value.to(Unit.KELVIN).magnitude < 0:
             raise InvalidValueError("The temperature is below absolute zero.")
-        if expected is Dimension.SPEED and value.magnitude < 0:
-            raise InvalidValueError("A wind speed cannot be negative.")
+        if self.observed_property in _NEVER_NEGATIVE and value.magnitude < 0:
+            raise InvalidValueError(f"{self.observed_property} cannot be negative.")
         if isinstance(self.uncertainty, UncertaintyInterval):
             self.uncertainty.lower.to(value.unit)
         # Later reads convert these values, so every conversion must succeed.
@@ -304,6 +321,7 @@ class Assumption:
 
     def __post_init__(self) -> None:
         require_text(self.description, "Assumption description")
+        require_version(self.version)
         require_text(self.reason, "Assumption reason")
         require_text(self.origin, "Assumption origin", max_length=200)
 
@@ -332,6 +350,8 @@ class SampleStatistic(StrEnum):
 
 
 MAX_SAMPLES = 20_000
+# Far above every physical value. It keeps sums of samples within the range of numbers.
+MAX_SAMPLE_MAGNITUDE = 1e9
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,6 +377,8 @@ class ClimateSeries:
     uncertainty: Uncertainty = UncertaintyNotStated()
     quality_notes: str | None = None
     transformations: tuple[TransformationStep, ...] = ()
+    # Invented for a test or demonstration. The classification still says as what.
+    synthetic: bool = False
 
     def __post_init__(self) -> None:
         require_text(self.name, "Series name", max_length=200)
@@ -395,6 +417,8 @@ class ClimateSeries:
     def _check_sample(self, value: float) -> None:
         if not math.isfinite(value):
             raise InvalidValueError("A sample is not finite. Use null for a missing sample.")
+        if abs(value) > MAX_SAMPLE_MAGNITUDE:
+            raise InvalidValueError("A sample is too large to be a climate value.")
         if self.variable is ClimateVariable.AIR_TEMPERATURE:
             if Quantity(value, self.unit).to(Unit.KELVIN).magnitude < 0:
                 raise InvalidValueError("A temperature sample is below absolute zero.")
