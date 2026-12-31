@@ -10,11 +10,25 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary - no license granted yet" }
 authors = [{ name = "Wanger" }]
-dependencies = []
+dependencies = [
+  "alembic>=1.20,<2",
+  "fastapi>=0.170,<1",
+  "pydantic>=2.14,<3",
+  "pyproj>=3.8,<4",
+  "shapely>=2.2,<3",
+  "sqlalchemy>=2.1,<3",
+  "tzdata>=2025.1",
+  "uvicorn>=0.58,<1",
+]
+
+[project.scripts]
+greensite = "wanger_greensite.interfaces.cli:main"
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.3,<9",
+  "httpx2>=2.18,<3",
+  "mypy>=2.5,<3",
+  "pytest>=9.0.3,<10",
   "ruff>=0.9,<1",
 ]
 
@@ -35,3 +49,13 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["wanger_greensite"]
+
+[[tool.mypy.overrides]]
+# Shapely ships no type information.
+module = ["shapely.*"]
+ignore_missing_imports = true
