@@ -104,9 +104,9 @@ export function uncertainty(value) {
 // Labels
 
 const GOOD = new Set(["succeeded", "current", "comparable", "present", "verified", "accepted",
-  "strongly_supported"]);
+  "strongly_supported", "reference_tested", "propagated", "bounded"]);
 const WARN = new Set(["partial", "stale", "weak", "blocked", "incompatible", "missing_values",
-  "crs_unknown", "preliminary", "conditional", "running", "unknown"]);
+  "crs_unknown", "preliminary", "conditional", "running", "unknown", "experimental"]);
 const BAD = new Set(["failed", "invalid", "missing", "rejected", "unsupported"]);
 
 export function tag(code, text) {

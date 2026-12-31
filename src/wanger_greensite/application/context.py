@@ -28,6 +28,8 @@ class Context:
     unit_of_work: UnitOfWorkFactory
     clock: Clock
     new_id: IdFactory
+    # The geometry libraries in use now. Results made with others are out of date.
+    geometry_software: tuple[SoftwareVersion, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -111,7 +111,7 @@ class TransferService:
                 code="unsupported_schema",
             )
         if export.invalid_records:
-            raise InvalidRecordError(
+            raise InvalidValueError(
                 "The export contains invalid records, so importing it would lose data.",
                 hint="Correct or remove the entries in invalid_records first.",
             )
@@ -123,7 +123,11 @@ class TransferService:
             for evidence in export.evidence:
                 uow.evidence.add(evidence)
             for file in export.source_files:
-                file.data()  # Refuses a file that does not match its checksum.
+                try:
+                    file.data()
+                except InvalidRecordError as error:
+                    # The sender's file is at fault, not a record of this database.
+                    raise InvalidValueError(error.message) from error
                 uow.source_files.add(file)
             for site in export.sites:
                 self._add_site(uow, project.id, site)

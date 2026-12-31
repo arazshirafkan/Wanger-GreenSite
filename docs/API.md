@@ -29,6 +29,7 @@ Paths start with `/api/v1`. A change that breaks clients needs a new path versio
 | GET | `/sites/{site_id}/climate-imports` | List the import records with their findings |
 | GET | `/climate-imports/{import_id}/file` | Return the original file after checking its SHA-256 |
 | GET | `/sites/{site_id}/sun-paths` | Path of the sun on three days of a `year`, for a diagram |
+| GET | `/unsupported-analyses` | Analyses that are not offered, with the reason |
 | GET | `/analysis-methods` | Methods with their inputs, conditions, and limits |
 | POST, GET | `/sites/{site_id}/analyses` | Run, list |
 | GET | `/sites/{site_id}/analysis-history` | Every execution and whether it is still valid |

@@ -39,3 +39,11 @@ Version 0.1.0 was measured on SQLite only.
 ```bash
 uv run python validation/measure_history.py $R/history-sqlite.json
 ```
+
+`measure_limits.py` measures time and memory at the size limits of the input. Its result is in `validation/results/limits-sqlite.json`.
+
+```bash
+uv run python validation/measure_limits.py $R/limits-sqlite.json
+```
+
+The comparisons of solar geometry and areas were repeated for version 1.1.0-rc1. The numbers were the same, so the recorded files still name the older version.

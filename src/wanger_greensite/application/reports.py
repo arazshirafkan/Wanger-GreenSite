@@ -40,7 +40,7 @@ class ReportService:
 
     def site_report(self, site_id: str) -> SiteReport:
         with self.context.unit_of_work() as uow:
-            s = load_snapshot(uow, site_id, self.methods)
+            s = load_snapshot(uow, site_id, self.methods, self.context.geometry_software)
         shown = s.history.with_results(Currency.CURRENT, Currency.STALE)
         analysed = [x for x in s.scenarios if any(run.scenario_id == x.id for run, _, _ in shown)]
         return SiteReport(

@@ -12,6 +12,8 @@ from wanger_greensite.domain.analysis import (
     AnalysisRun,
     Currency,
     IndicatorValue,
+    UncertaintySource,
+    UncertaintyStatement,
 )
 from wanger_greensite.domain.comparison import FindingCategory
 from wanger_greensite.domain.quality import Classification
@@ -396,10 +398,28 @@ def _checks(method: AnalysisMethod) -> str:
 
 def _methods(r: SiteReport) -> list[str]:
     used = _used_methods(r)
-    rows = [[m.id, m.version, _said(m.description), _checks(m)] for m in r.methods if m.id in used]
-    return _table(
+    methods = [m for m in r.methods if m.id in used]
+    rows = [[m.id, m.version, _said(m.description), _checks(m)] for m in methods]
+    table = _table(
         _heads("Method", "Version", "Description", "Checks"), rows, "No analysis has been run."
     )
+    if not methods:
+        return table
+    sources = [
+        [m.id, *(_code(s.treatment) for s in sorted(m.uncertainty_budget, key=_source))]
+        for m in methods
+    ]
+    names = [_code(s) for s in UncertaintySource]
+    return [
+        *table,
+        _t("What each method does about the sources of uncertainty:"),
+        "",
+        *_table([*_heads("Method"), *names], sources, ""),
+    ]
+
+
+def _source(statement: UncertaintyStatement) -> int:
+    return list(UncertaintySource).index(statement.source)
 
 
 def _run_label(r: SiteReport, run: AnalysisRun) -> str:

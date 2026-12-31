@@ -1,0 +1,16 @@
+{
+ "add_boundary_9999_vertices_seconds": 0.129,
+ "add_boundary_9999_vertices_peak_mb": 5.3,
+ "run_site_methods_seconds": 0.041,
+ "run_site_methods_peak_mb": 5.3,
+ "setback_area_9999_vertices_seconds": 9.237,
+ "setback_area_9999_vertices_peak_mb": 8.5,
+ "read_epw_8760_hours_seconds": 0.058,
+ "read_epw_8760_hours_peak_mb": 16.5,
+ "store_epw_8760_hours_seconds": 0.098,
+ "store_epw_8760_hours_peak_mb": 1.7,
+ "run_all_with_12_series_seconds": 0.309,
+ "run_all_with_12_series_peak_mb": 7.4,
+ "report_seconds": 0.118,
+ "report_peak_mb": 8.6
+}

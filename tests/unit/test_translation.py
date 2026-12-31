@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 
 import wanger_greensite
-from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES, default_engines
+from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
+from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES
+from wanger_greensite.bootstrap import installed_engines
 from wanger_greensite.interfaces import web
 from wanger_greensite.reporting import persian
 
@@ -71,7 +73,7 @@ def test_codes_and_methods_of_the_server_are_translated() -> None:
         for code in schema.get("enum", ())
     }
     needed |= set(UNSUPPORTED_ANALYSES)
-    for engine in default_engines():
+    for engine in installed_engines(PyprojGeospatialProcessor()):
         needed |= {engine.method.id, engine.method.name}
         needed |= {output.indicator for output in engine.method.outputs}
     assert [code for code in sorted(needed) if persian.code(code) is None] == []
@@ -90,6 +92,13 @@ NOT_SHOWN = {
     ". {0} absent times became missing samples",
     "wanger-greensite {0}",
     "Read from an EPW file. Source stated there: {0}",
+    # Log lines and versions.
+    "Two engines have the same method id.",
+    "{0} returned the undeclared {1}",
+    "{0} returned {1} in {2}",
+    "{0} would replace results of GreenSite.",
+    "pvlib {0}",
+    "pvlib not installed",
     # Shown in the API documentation only.
     "Invented for a test or an example. A record with a synthetic source is always marked.",
     # Parts of longer texts, which are translated as a whole.

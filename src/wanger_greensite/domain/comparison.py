@@ -71,6 +71,9 @@ class CriterionScore:
     contribution: float | None
     # The value was outside the stated range, so the score was limited to 0 or 1.
     limited: bool = False
+    # Lowest and highest score within the stated uncertainty of the value, if it states one.
+    low: float | None = None
+    high: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +83,10 @@ class ScenarioScore:
     total: float | None
     parts: tuple[CriterionScore, ...]
     missing_criteria: tuple[str, ...]
+    # Worst cases of the total if every value lies within its stated uncertainty. None if a
+    # value states none; no uncertainty is invented.
+    low: float | None = None
+    high: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

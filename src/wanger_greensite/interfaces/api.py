@@ -39,7 +39,7 @@ from wanger_greensite.interfaces import schemas, views
 from wanger_greensite.interfaces.demo import create_demo
 from wanger_greensite.interfaces.web import add_web
 from wanger_greensite.reporting.markdown import Language, render_markdown
-from wanger_greensite.reporting.model import ProjectExport, SiteReport
+from wanger_greensite.reporting.model import ProjectExport, SiteReport, UnsupportedAnalysis
 from wanger_greensite.shared.serialization import to_jsonable
 
 logger = logging.getLogger(__name__)
@@ -419,6 +419,11 @@ def _routes(s: Services) -> APIRouter:
     @r.get("/analysis-methods", tags=["analysis"])
     def list_methods() -> list[views.MethodView]:
         return [views.MethodView.of(method) for method in s.analysis.methods()]
+
+    @r.get("/unsupported-analyses", tags=["analysis"])
+    def list_unsupported() -> list[UnsupportedAnalysis]:
+        """Analyses that are not offered, each with the reason."""
+        return [UnsupportedAnalysis(k, v) for k, v in s.analysis.unsupported.items()]
 
     @r.post("/sites/{site_id}/analyses", status_code=201, tags=["analysis"])
     def run_analysis(site_id: Id, body: schemas.AnalysisRequest) -> views.RunView:

@@ -133,6 +133,7 @@ def create_demo(services: Services) -> str:
                         (ScenarioParameterName.MAIN_FACADE_AZIMUTH, azimuth, Unit.DEGREE),
                         (ScenarioParameterName.WINDOW_HEIGHT, 1.5, Unit.METRE),
                         (ScenarioParameterName.OVERHANG_DEPTH, overhang, Unit.METRE),
+                        (ScenarioParameterName.SETBACK, 5.0, Unit.METRE),
                     )
                 ),
             },

@@ -9,8 +9,10 @@ from uuid import uuid4
 import sqlalchemy as sa
 
 from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
+from wanger_greensite.adapters.pvlib_engine import PvlibSolarCheckEngine
 from wanger_greensite.analysis.contracts import AnalysisEngine
 from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES, default_engines
+from wanger_greensite.analysis.solar import sun_position
 from wanger_greensite.application.analysis import AnalysisService
 from wanger_greensite.application.climate_import import ClimateImportService
 from wanger_greensite.application.comparison import ComparisonService
@@ -36,19 +38,25 @@ class Services:
     transfer: TransferService
 
 
+def installed_engines(geospatial: PyprojGeospatialProcessor) -> tuple[AnalysisEngine, ...]:
+    """The methods of GreenSite, and the adapters of external engines."""
+    return (*default_engines(geospatial), PvlibSolarCheckEngine(sun_position))
+
+
 def build_services(
     settings: Settings,
     *,
+    geospatial: PyprojGeospatialProcessor | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     new_id: Callable[[], str] = lambda: uuid4().hex,
     engines: tuple[AnalysisEngine, ...] | None = None,
 ) -> Services:
     database = create_engine(settings.database_url)
     migrate(database)
-    context = Context(partial(SqlUnitOfWork, database), clock, new_id)
-    geospatial = PyprojGeospatialProcessor()
+    geospatial = geospatial or PyprojGeospatialProcessor()
+    context = Context(partial(SqlUnitOfWork, database), clock, new_id, geospatial.software())
     analysis = AnalysisService(
-        context, geospatial, engines or default_engines(), UNSUPPORTED_ANALYSES
+        context, geospatial, engines or installed_engines(geospatial), UNSUPPORTED_ANALYSES
     )
     methods = analysis.methods()
     return Services(

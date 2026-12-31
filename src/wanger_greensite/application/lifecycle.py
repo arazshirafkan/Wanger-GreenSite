@@ -15,6 +15,7 @@ from wanger_greensite.domain.analysis import (
     RunStatus,
 )
 from wanger_greensite.domain.entities import ClimateSeries, Evidence, Site, SiteBoundary
+from wanger_greensite.domain.geometry import SoftwareVersion
 
 UNRECORDED_METHOD = "(not recorded)"
 
@@ -27,6 +28,7 @@ class PresentInputs:
     climate_series: tuple[ClimateSeries, ...]
     evidence: tuple[Evidence, ...]
     methods: tuple[AnalysisMethod, ...]
+    geometry_software: tuple[SoftwareVersion, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +104,7 @@ def _state(
         currency = Currency.NO_RESULTS
         reasons = tuple(b.explanation for b in execution.blockers)
     else:
-        reasons = tuple(dict.fromkeys(_changes(execution, present)))
+        reasons = tuple(dict.fromkeys(_changes(run, execution, present)))
         currency = Currency.STALE if reasons else Currency.CURRENT
         if superseded:
             currency = Currency.SUPERSEDED
@@ -121,10 +123,14 @@ def _state(
     )
 
 
-def _changes(execution: MethodExecution, present: PresentInputs) -> Iterable[str]:
+def _changes(run: AnalysisRun, execution: MethodExecution, present: PresentInputs) -> Iterable[str]:
     versions = {m.id: m.version for m in present.methods}
     if versions.get(execution.method_id) != execution.method_version:
         yield "The method has a different version now."
+    if any(i.kind is InputKind.BOUNDARY for i in execution.inputs):
+        used_then = {s.name: s.version for s in run.software}
+        if any(used_then.get(s.name) != s.version for s in present.geometry_software):
+            yield "The geometry libraries have a different version now."
     replaced = {e.supersedes_id for e in present.evidence}
     for used in execution.inputs:
         if replaced & set(used.evidence_ids):

@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 
 from tests.conftest import NOW, UTM32, rectangle
+from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
 from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
-from wanger_greensite.analysis.registry import default_engines
 from wanger_greensite.analysis.site_methods import SiteGeometryEngine
-from wanger_greensite.bootstrap import Services, build_services
+from wanger_greensite.bootstrap import Services, build_services, installed_engines
 from wanger_greensite.domain.analysis import AnalysisParameters, Currency, ExecutionState, RunStatus
 from wanger_greensite.domain.comparison import Comparability, Criterion
 from wanger_greensite.domain.entities import (
@@ -174,7 +174,10 @@ def test_a_new_method_version_makes_results_stale(url: str) -> None:
     boundary(old, site)
     old.analysis.run(site.id, method_ids=["site-geometry"])
     old.engine.dispose()
-    new = build_services(Settings(database_url=url), engines=(Newer(), *default_engines()[1:]))
+    new = build_services(
+        Settings(database_url=url),
+        engines=(Newer(), *installed_engines(PyprojGeospatialProcessor())[1:]),
+    )
     assert "different version" in new.analysis.history(site.id)[0].reasons[0]
     new.engine.dispose()
 

@@ -1,6 +1,6 @@
 # Integration Catalog
 
-**Status:** research only. **No candidate is approved, and none is connected.** An entry does not permit anyone to implement, buy, or accept terms.
+**Status:** research only. **No candidate is approved.** pvlib is connected as an optional comparison, proposed in [ADR 0010](decisions/0010-external-engine-contract.md). No other candidate is connected. An entry does not permit anyone to implement, buy, or accept terms.
 
 - **Last reviewed:** 2026-12-31, from public pages and package metadata. No vendor was contacted, and full license texts were not reviewed.
 - **Rule:** unknown terms or costs block selection. See `INTEGRATION_AND_COMPETITIVE_STRATEGY.md`.
@@ -27,6 +27,8 @@ Status words: **Reported** means that a public source says so and it still needs
 | Geotechnical data | Ground conditions | Not reviewed; differs by country | Unknown | Unknown |
 | Building regulations | Zoning and codes | Not reviewed; differs by country | Unknown | Unknown |
 
+The open source tools, with versions, are evaluated in [ENGINE_ADAPTERS](ENGINE_ADAPTERS.md).
+
 ## Fit and risk
 
 Value, complexity, and risk are engineering judgements, not measurements.
@@ -39,7 +41,7 @@ Value, complexity, and risk are engineering judgements, not measurements.
 | GIS platforms | High | Unknown | Medium | Unknown | Positional accuracy | Integrate | Research |
 | ERA5 | High | Open formats | Medium | Low | Fit of coarse data to a site | Integrate | Research first |
 | PVGIS | Medium | Unknown | Low | Medium: outside service | Coverage, comparison with measurements | Integrate | Research |
-| pvlib | Medium | Open source | Low | Low | Published reference cases | Integrate | Research |
+| pvlib | Medium | Open source | Low | Low | Published reference cases | Integrate | Optional; ADR 0010 proposed |
 | EnergyPlus | High | Text-based files | High | Low | Standard benchmark cases | Integrate | Research after climate data |
 | Ladybug Tools | High | Open source | Medium | High: AGPL effect on Wanger | Same as its engines | Partner | Blocked by license review |
 | Radiance | Medium | Text-based files | High | Low | Published daylight cases | Integrate | Defer |
@@ -61,7 +63,7 @@ Value, complexity, and risk are engineering judgements, not measurements.
 | GIS platforms | Not assessed | UNKNOWN | UNKNOWN | UNKNOWN | Keep GeoJSON import |
 | ERA5 | API reported, not tried | CC-BY reported, not assessed | Not assessed | UNKNOWN | Supplied series work without it |
 | PVGIS | API reported, not tried | Commercial use UNKNOWN | UNKNOWN | Free reported | Supplied series; pvlib or SAM |
-| pvlib | Used in validation only | BSD-3-Clause reported | Not needed | None reported | In-house solar geometry remains |
+| pvlib | Optional comparison of the solar position; also used in validation | BSD-3-Clause reported | Not needed | None reported | In-house solar geometry remains |
 | EnergyPlus | API reported, not tried | Extra terms not assessed | Not assessed | None reported | Store inputs in Wanger's own form |
 | Ladybug Tools | Not tried | **AGPL-3.0: no use without legal review and owner approval** | UNKNOWN | UNKNOWN | Use the underlying engines directly |
 | Radiance | Not tried | Own license, not assessed | Not assessed | None reported | Store inputs in Wanger's own form |

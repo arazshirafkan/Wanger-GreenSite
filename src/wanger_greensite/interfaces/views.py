@@ -19,6 +19,7 @@ from wanger_greensite.domain.analysis import (
     InputReference,
     OutputDefinition,
     RunStatus,
+    UncertaintyStatement,
     ValidationStatus,
 )
 from wanger_greensite.domain.climate_files import FileFormat, ImportedSeries, ImportFinding
@@ -287,6 +288,8 @@ class MethodView(View):
     validation_status: ValidationStatus
     validation_note: str
     uncertainty_note: str
+    uncertainty_budget: tuple[UncertaintyStatement, ...]
+    on_request: bool
 
 
 class ParametersView(View):
@@ -321,6 +324,8 @@ class ExecutionView(View):
     inputs: tuple[InputReference, ...]
     input_fingerprint: str
     limitations: tuple[str, ...]
+    engine: SoftwareVersion | None
+    duration_ms: int | None
 
 
 class RunView(View):

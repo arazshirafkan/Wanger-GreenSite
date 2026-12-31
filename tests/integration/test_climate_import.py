@@ -141,7 +141,7 @@ def test_export_contains_the_files_and_checks_them(
     other = build_services(Settings(database_url="sqlite://"))
     damaged = json.loads(json.dumps(export))
     damaged["source_files"][0]["content"] = base64.b64encode(b"x").decode()
-    with pytest.raises(InvalidRecordError):
+    with pytest.raises(InvalidValueError, match="checksum"):
         other.transfer.import_project(read_export(damaged))
     lost = {**export, "source_files": []}
     with pytest.raises(InvalidValueError, match="import record"):

@@ -60,6 +60,8 @@ class FlagCode(StrEnum):
     GRAZING_SUN = "grazing_sun"
     OFF_SITE_SOURCE = "off_site_source"
     IMPLAUSIBLE_VALUES = "implausible_values"
+    OVERLAPPING_SERIES = "overlapping_series"
+    BLOCK_DOES_NOT_FIT = "block_does_not_fit"
 
 
 @dataclass(frozen=True, slots=True)

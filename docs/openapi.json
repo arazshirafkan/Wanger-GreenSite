@@ -38,6 +38,11 @@
       "title": "Name",
       "type": "string"
      },
+     "on_request": {
+      "default": false,
+      "title": "On Request",
+      "type": "boolean"
+     },
      "optional_inputs": {
       "default": [],
       "items": {
@@ -77,6 +82,14 @@
       "default": "Not used.",
       "title": "Supported Geometry",
       "type": "string"
+     },
+     "uncertainty_budget": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/UncertaintyStatement"
+      },
+      "title": "Uncertainty Budget",
+      "type": "array"
      },
      "uncertainty_note": {
       "title": "Uncertainty Note",
@@ -739,7 +752,8 @@
      "invalid_input",
      "unsupported_analysis",
      "not_applicable",
-     "execution_error"
+     "execution_error",
+     "engine_unavailable"
     ],
     "title": "BlockerCode",
     "type": "string"
@@ -2126,6 +2140,17 @@
       ],
       "title": "Contribution"
      },
+     "high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "High"
+     },
      "indicator": {
       "title": "Indicator",
       "type": "string"
@@ -2134,6 +2159,17 @@
       "default": false,
       "title": "Limited",
       "type": "boolean"
+     },
+     "low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Low"
      },
      "normalized_weight": {
       "title": "Normalized Weight",
@@ -3552,6 +3588,27 @@
       "title": "Blockers",
       "type": "array"
      },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "engine": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SoftwareVersion"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -3609,7 +3666,9 @@
      "results",
      "inputs",
      "input_fingerprint",
-     "limitations"
+     "limitations",
+     "engine",
+     "duration_ms"
     ],
     "title": "ExecutionView",
     "type": "object"
@@ -3851,7 +3910,9 @@
      "time_zone_mismatch",
      "grazing_sun",
      "off_site_source",
-     "implausible_values"
+     "implausible_values",
+     "overlapping_series",
+     "block_does_not_fit"
     ],
     "title": "FlagCode",
     "type": "string"
@@ -4024,7 +4085,8 @@
      "window_height",
      "overhang_depth",
      "heating_base",
-     "cooling_base"
+     "cooling_base",
+     "setback"
     ],
     "title": "InputName",
     "type": "string"
@@ -4186,6 +4248,27 @@
       "title": "Blockers",
       "type": "array"
      },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "engine": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SoftwareVersion"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "id": {
       "default": "",
       "title": "Id",
@@ -4283,6 +4366,10 @@
       "title": "Name",
       "type": "string"
      },
+     "on_request": {
+      "title": "On Request",
+      "type": "boolean"
+     },
      "optional_inputs": {
       "items": {
        "$ref": "#/components/schemas/InputName"
@@ -4318,6 +4405,13 @@
      "supported_geometry": {
       "title": "Supported Geometry",
       "type": "string"
+     },
+     "uncertainty_budget": {
+      "items": {
+       "$ref": "#/components/schemas/UncertaintyStatement"
+      },
+      "title": "Uncertainty Budget",
+      "type": "array"
      },
      "uncertainty_note": {
       "title": "Uncertainty Note",
@@ -4357,7 +4451,9 @@
      "applicability",
      "validation_status",
      "validation_note",
-     "uncertainty_note"
+     "uncertainty_note",
+     "uncertainty_budget",
+     "on_request"
     ],
     "title": "MethodView",
     "type": "object"
@@ -6282,7 +6378,8 @@
      "floor_to_floor_height",
      "main_facade_azimuth",
      "window_height",
-     "overhang_depth"
+     "overhang_depth",
+     "setback"
     ],
     "title": "ScenarioParameterName",
     "type": "string"
@@ -6315,6 +6412,28 @@
    },
    "ScenarioScore": {
     "properties": {
+     "high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "High"
+     },
+     "low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Low"
+     },
      "missing_criteria": {
       "items": {
        "type": "string"
@@ -7383,6 +7502,51 @@
     "title": "UncertaintyNotStated",
     "type": "object"
    },
+   "UncertaintySource": {
+    "description": "Where the uncertainty of a result can come from. These are never merged.",
+    "enum": [
+     "input",
+     "measurement",
+     "model",
+     "numerical",
+     "scenario"
+    ],
+    "title": "UncertaintySource",
+    "type": "string"
+   },
+   "UncertaintyStatement": {
+    "properties": {
+     "explanation": {
+      "title": "Explanation",
+      "type": "string"
+     },
+     "source": {
+      "$ref": "#/components/schemas/UncertaintySource"
+     },
+     "treatment": {
+      "$ref": "#/components/schemas/UncertaintyTreatment"
+     }
+    },
+    "required": [
+     "source",
+     "treatment",
+     "explanation"
+    ],
+    "title": "UncertaintyStatement",
+    "type": "object"
+   },
+   "UncertaintyTreatment": {
+    "description": "What a method does about one source of uncertainty.",
+    "enum": [
+     "propagated",
+     "bounded",
+     "not_quantified",
+     "negligible",
+     "not_applicable"
+    ],
+    "title": "UncertaintyTreatment",
+    "type": "string"
+   },
    "Unit": {
     "description": "The closed set of supported units. Values are the stored symbols.",
     "enum": [
@@ -7465,7 +7629,8 @@
     "description": "What supports the method. None of these is a professional certification.",
     "enum": [
      "reference_tested",
-     "arithmetic_definition"
+     "arithmetic_definition",
+     "experimental"
     ],
     "title": "ValidationStatus",
     "type": "string"
@@ -7507,7 +7672,7 @@
  "info": {
   "description": "Evidence-driven site feasibility. Decision support, not certification.",
   "title": "Wanger GreenSite",
-  "version": "1.0.0rc1"
+  "version": "1.1.0rc1"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -11275,6 +11440,72 @@
      }
     },
     "summary": "Sun Paths",
+    "tags": [
+     "analysis"
+    ]
+   }
+  },
+  "/api/v1/unsupported-analyses": {
+   "get": {
+    "description": "Analyses that are not offered, each with the reason.",
+    "operationId": "list_unsupported_api_v1_unsupported_analyses_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UnsupportedAnalysis"
+         },
+         "title": "Response List Unsupported Api V1 Unsupported Analyses Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "List Unsupported",
     "tags": [
      "analysis"
     ]

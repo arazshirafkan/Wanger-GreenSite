@@ -40,7 +40,10 @@ def test_dependencies_point_inwards() -> None:
         "analysis": {"domain", "analysis"},
         "reporting": {"domain", "reporting"},
         "application": {"domain", "ports", "analysis", "reporting", "application"},
-        "adapters": {"domain", "ports", "adapters"},
+        "adapters": {"domain", "ports", "adapters", "analysis"},
     }
     for package, targets in allowed.items():
         assert internal(imports(package)) <= targets, package
+    # Adapters of engines and geometry fulfil contracts. They know nothing else of the methods.
+    used = {n for n in imports("adapters") if n.startswith(f"{INTERNAL}.analysis")}
+    assert used == {f"{INTERNAL}.analysis.contracts"}

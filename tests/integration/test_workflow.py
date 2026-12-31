@@ -7,10 +7,11 @@ from typing import Any
 import pytest
 
 from tests.conftest import NOW, UTM32, rectangle
+from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
 from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
-from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES, default_engines
+from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES
 from wanger_greensite.analysis.site_methods import SolarPositionEngine
-from wanger_greensite.bootstrap import Services, build_services
+from wanger_greensite.bootstrap import Services, build_services, installed_engines
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     AnalysisParameters,
@@ -135,6 +136,9 @@ def test_partial_run_keeps_available_results(services: Services, site: Site) -> 
         "solar-position": RunStatus.SUCCEEDED,
         "solar-day": RunStatus.SUCCEEDED,
         "climate-summary": RunStatus.BLOCKED,
+        "climate-quality": RunStatus.BLOCKED,
+        "climate-months": RunStatus.BLOCKED,
+        "wind-summary": RunStatus.BLOCKED,
     }
 
 
@@ -176,7 +180,8 @@ def test_one_failing_engine_does_not_hide_the_others() -> None:
             raise RuntimeError("secret detail")
 
     services = build_services(
-        Settings(database_url="sqlite://"), engines=(Broken(), *default_engines())
+        Settings(database_url="sqlite://"),
+        engines=(Broken(), *installed_engines(PyprojGeospatialProcessor())),
     )
     project = services.projects.create({"name": "Synthetic"})
     site = services.sites.register(project.id, {"name": "Synthetic"})

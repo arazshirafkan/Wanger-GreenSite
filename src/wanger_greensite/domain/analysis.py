@@ -35,6 +35,7 @@ class InputName(StrEnum):
     OVERHANG_DEPTH = "overhang_depth"
     HEATING_BASE = "heating_base"
     COOLING_BASE = "cooling_base"
+    SETBACK = "setback"
 
 
 class ValidationStatus(StrEnum):
@@ -42,6 +43,38 @@ class ValidationStatus(StrEnum):
 
     REFERENCE_TESTED = "reference_tested"
     DEFINITION = "arithmetic_definition"
+    # It runs and has tests, but nothing independent supports its results yet.
+    EXPERIMENTAL = "experimental"
+
+
+class UncertaintySource(StrEnum):
+    """Where the uncertainty of a result can come from. These are never merged."""
+
+    INPUT = "input"
+    MEASUREMENT = "measurement"
+    MODEL = "model"
+    NUMERICAL = "numerical"
+    SCENARIO = "scenario"
+
+
+class UncertaintyTreatment(StrEnum):
+    """What a method does about one source of uncertainty."""
+
+    # Stated input values are carried through to the result.
+    PROPAGATED = "propagated"
+    # A largest expected error is known and stated.
+    BOUNDED = "bounded"
+    # It exists and is not known. No number is invented for it.
+    NOT_QUANTIFIED = "not_quantified"
+    NEGLIGIBLE = "negligible"
+    NOT_APPLICABLE = "not_applicable"
+
+
+@dataclass(frozen=True, slots=True)
+class UncertaintyStatement:
+    source: UncertaintySource
+    treatment: UncertaintyTreatment
+    explanation: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +105,10 @@ class AnalysisMethod:
     supported_geometry: str = "Not used."
     supported_crs: str = "Not used."
     units: str = "Any supported unit of the right kind. Values are converted before use."
+    # One statement for each source of uncertainty.
+    uncertainty_budget: tuple[UncertaintyStatement, ...] = ()
+    # Left out of a normal run, for example a comparison with an external engine.
+    on_request: bool = False
 
     @property
     def needs_scenario(self) -> bool:
@@ -159,6 +196,7 @@ class BlockerCode(StrEnum):
     UNSUPPORTED_ANALYSIS = "unsupported_analysis"
     NOT_APPLICABLE = "not_applicable"
     EXECUTION_ERROR = "execution_error"
+    ENGINE_UNAVAILABLE = "engine_unavailable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +219,9 @@ class MethodExecution:
     inputs: tuple[InputReference, ...] = ()
     # Hash of the method version and all inputs, for telling executions apart.
     input_fingerprint: str = ""
+    # The external engine that computed the results, or None for GreenSite itself.
+    engine: SoftwareVersion | None = None
+    duration_ms: int | None = None
 
     @property
     def parameter_key(self) -> tuple[str, ...]:

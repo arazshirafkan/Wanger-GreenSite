@@ -3,6 +3,7 @@
 import math
 from functools import lru_cache
 from importlib.metadata import version
+from typing import Any
 
 import pyproj
 import shapely
@@ -10,8 +11,9 @@ from pyproj import CRS, Geod, Transformer
 from pyproj.database import get_database_metadata
 from pyproj.exceptions import CRSError, ProjError
 from pyproj.transformer import AreaOfInterest, TransformerGroup
-from shapely import MultiPolygon, Polygon
+from shapely import MultiPoint, MultiPolygon, Polygon
 
+from wanger_greensite.analysis.contracts import Block, InsideSetback
 from wanger_greensite.domain.errors import CrsError, GeometryError
 from wanger_greensite.domain.geometry import (
     BoundaryGeometry,
@@ -108,6 +110,56 @@ class PyprojGeospatialProcessor:
                 best,
             ),
         )
+
+    def inside_setback(
+        self,
+        geometry: BoundaryGeometry,
+        crs: CoordinateReference,
+        setback_m: float,
+        block: Block | None = None,
+    ) -> InsideSetback:
+        source = _load_crs(crs)
+        geographic = _to_own_geographic(geometry, source)
+        geod = source.get_geod() or Geod(ellps="WGS84")
+        xs, ys = _split(geographic.positions)
+        middle = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        local, _ = _local_projection(geographic, geod, *middle)
+        # The union matters where parts touch each other in one corner.
+        site = shapely.union_all([Polygon(r[0], r[1:]) for r in local.polygons])
+        left = site.buffer(-setback_m, quad_segs=ARC_SEGMENTS)
+        return InsideSetback(
+            float(left.area), None if block is None else _block_positions(left, block)
+        )
+
+
+# Chords per quarter circle at an inner corner of the boundary.
+ARC_SEGMENTS = 64
+# The block may touch the setback line. It is made this much smaller on every side.
+CONTACT_M = 0.001
+
+
+def _block_positions(free: Any, block: Block) -> float:
+    """Return the area of all centres for which the turned rectangle stays inside ``free``.
+
+    A centre is lost if the rectangle around it would cross an edge. The lost centres of one
+    edge are the convex hull of the rectangle placed at both ends of that edge.
+    """
+    along, across = block.length / 2 - CONTACT_M, block.width / 2 - CONTACT_M
+    # Unit vectors of the facade normal and of the facade itself, as east and north.
+    turn = math.radians(block.azimuth)
+    nx, ny = math.sin(turn), math.cos(turn)
+    corners = [
+        (s * along * ny + t * across * nx, -s * along * nx + t * across * ny)
+        for s, t in ((1, 1), (1, -1), (-1, -1), (-1, 1))
+    ]
+    lost = []
+    for part in shapely.get_parts(free):
+        for ring in (part.exterior, *part.interiors):
+            points = list(ring.coords)
+            for a, b in zip(points, points[1:], strict=False):
+                placed = [(x + dx, y + dy) for x, y in (a, b) for dx, dy in corners]
+                lost.append(MultiPoint(placed).convex_hull)
+    return float(free.difference(shapely.union_all(lost)).area) if lost else 0.0
 
 
 def _load_crs(reference: CoordinateReference) -> CRS:

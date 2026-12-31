@@ -3,7 +3,7 @@
 import math
 from collections.abc import Callable
 
-from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
+from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput, budget
 from wanger_greensite.analysis.solar import sun_position
 from wanger_greensite.analysis.uncertainty import Input, boundary_uncertainty, propagate
 from wanger_greensite.domain.analysis import (
@@ -12,6 +12,7 @@ from wanger_greensite.domain.analysis import (
     InputKind,
     InputName,
     OutputDefinition,
+    UncertaintyTreatment,
     ValidationStatus,
 )
 from wanger_greensite.domain.entities import ScenarioParameterName as Name
@@ -23,6 +24,10 @@ from wanger_greensite.domain.quantities import (
     Unknown,
     UnknownReason,
 )
+
+T = UncertaintyTreatment
+_ROUNDING = (T.NEGLIGIBLE, "Rounding of double precision only.")
+_CHOICES = (T.NOT_QUANTIFIED, "Compare scenarios to see the effect of the choices.")
 
 
 def _parameter(inputs: AnalysisInputs, name: Name, unit: Unit) -> float:
@@ -78,6 +83,13 @@ class ScenarioMassingEngine:
         validation_note="Arithmetic checked against a hand-calculated example.",
         uncertainty_note="Stated parameter uncertainties are carried through. Without them the "
         "result says so.",
+        uncertainty_budget=budget(
+            input=(T.PROPAGATED, "The stated uncertainties of the scenario parameters."),
+            measurement=(T.NOT_APPLICABLE, "No measurement takes part."),
+            model=(T.NOT_QUANTIFIED, "Every building is treated as one rectangular block."),
+            numerical=_ROUNDING,
+            scenario=_CHOICES,
+        ),
         preconditions=("Every parameter is greater than zero.",),
         error_conditions=("Fails if a result is too large for a number.",),
     )
@@ -149,6 +161,13 @@ class ScenarioSiteUseEngine:
         validation_note="Arithmetic checked against a hand-calculated example.",
         uncertainty_note="Stated uncertainties of the block and of the boundary position are "
         "carried through.",
+        uncertainty_budget=budget(
+            input=(T.PROPAGATED, "The stated uncertainties of the scenario parameters."),
+            measurement=(T.PROPAGATED, "The stated position uncertainty of the vertices."),
+            model=(T.NOT_QUANTIFIED, "Every building is treated as one rectangular block."),
+            numerical=_ROUNDING,
+            scenario=_CHOICES,
+        ),
         supported_geometry="Any verified boundary.",
         supported_crs="Any CRS supported for boundaries.",
         preconditions=("The boundary is verified and every parameter is greater than zero.",),
@@ -222,6 +241,13 @@ class FacadeSunEngine:
         validation_note="Projection checked against an independent three-dimensional ray test.",
         uncertainty_note="Not propagated: shading does not change steadily with every input, and "
         "the location has no stated uncertainty.",
+        uncertainty_budget=budget(
+            input=(T.NOT_QUANTIFIED, "The location has no stated uncertainty."),
+            measurement=(T.NOT_APPLICABLE, "No measurement takes part."),
+            model=(T.NOT_QUANTIFIED, "The surroundings are left out."),
+            numerical=_ROUNDING,
+            scenario=_CHOICES,
+        ),
         supported_geometry="A point: the boundary centroid, or else the stated site location.",
         supported_crs="Any CRS supported for boundaries; WGS 84 for a stated location.",
         preconditions=("The instant has a UTC offset.",),

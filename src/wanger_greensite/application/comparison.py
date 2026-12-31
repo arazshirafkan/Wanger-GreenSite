@@ -23,7 +23,13 @@ from wanger_greensite.domain.comparison import (
 )
 from wanger_greensite.domain.entities import Scenario
 from wanger_greensite.domain.errors import ConflictError, InvalidValueError
-from wanger_greensite.domain.quantities import Quantity
+from wanger_greensite.domain.quantities import (
+    MethodErrorBound,
+    Quantity,
+    ResultUncertainty,
+    UncertaintyNotPropagated,
+    uncertainty_bounds,
+)
 
 # Indicator, subject, and the run parameters that define the question.
 type Key = tuple[str, str | None, tuple[str, ...]]
@@ -51,7 +57,7 @@ class ComparisonService:
         if len({c.indicator for c in criteria}) != len(criteria):
             raise InvalidValueError("Use each indicator in only one criterion.")
         with self.context.unit_of_work() as uow:
-            snapshot = load_snapshot(uow, site_id, self.methods)
+            snapshot = load_snapshot(uow, site_id, self.methods, self.context.geometry_software)
             scenarios = [uow.scenarios.get(s) for s in scenario_ids]
             if any(s.site_id != site_id for s in scenarios):
                 raise ConflictError("All scenarios must belong to the same site.")
@@ -87,6 +93,21 @@ def build_comparison(
             "They are not a sustainability rating. A missing, outdated, or incompatible value "
             "gives no total; it is never replaced."
         )
+    if scores and all(s.total is not None for s in scores):
+        ranges = [(s.low, s.high) for s in scores]
+        if any(low is None for low, _ in ranges):
+            notes.append(
+                "At least one value has no stated uncertainty, so the scores have no range. "
+                "They can look more certain than they are."
+            )
+        elif any(
+            a[0] <= b[1] and b[0] <= a[1]  # type: ignore[operator]
+            for a, b in combinations(ranges, 2)
+        ):
+            notes.append(
+                "The ranges of at least two scores overlap. The stated uncertainties do not "
+                "support an order between them."
+            )
     if any(part.limited for score in scores for part in score.parts):
         notes.append(
             "At least one value lies outside its criterion range and scores exactly 0 or 1."
@@ -166,12 +187,15 @@ def _score(
     for criterion in criteria:
         matching = [r for r in rows if r.indicator == criterion.indicator]
         value = None
+        uncertainty = None
         # Several rows mean several data series or run times; choosing one would be arbitrary.
         usable = (Comparability.COMPARABLE, Comparability.MISSING_VALUES)
         if len(matching) == 1 and matching[0].comparability in usable:
-            value = next(c.value for c in matching[0].cells if c.scenario_id == scenario_id)
+            cell = next(c for c in matching[0].cells if c.scenario_id == scenario_id)
+            value, uncertainty = cell.value, cell.uncertainty
         weight = criterion.weight / total_weight
         score = score_quantity(value, criterion) if isinstance(value, Quantity) else None
+        limits = _score_limits(value, uncertainty, criterion)
         parts.append(
             CriterionScore(
                 criterion.indicator,
@@ -179,11 +203,31 @@ def _score(
                 score,
                 None if score is None else weight * score,
                 isinstance(value, Quantity) and is_outside_range(value, criterion),
+                *limits,
             )
         )
     missing = tuple(p.indicator for p in parts if p.score is None)
     total = None if missing else sum(p.contribution or 0.0 for p in parts)
-    return ScenarioScore(scenario_id, total, tuple(parts), missing)
+    low = high = None
+    if total is not None and all(p.low is not None and p.high is not None for p in parts):
+        low = sum(p.normalized_weight * (p.low or 0.0) for p in parts)
+        high = sum(p.normalized_weight * (p.high or 0.0) for p in parts)
+    return ScenarioScore(scenario_id, total, tuple(parts), missing, low, high)
+
+
+def _score_limits(
+    value: object, uncertainty: ResultUncertainty | None, criterion: Criterion
+) -> tuple[float | None, float | None]:
+    """Score both ends of the stated uncertainty. A score rises or falls steadily."""
+    if not isinstance(value, Quantity) or uncertainty is None:
+        return None, None
+    if isinstance(uncertainty, UncertaintyNotPropagated | MethodErrorBound):
+        return None, None
+    bounds = uncertainty_bounds(value, uncertainty)
+    if bounds is None:
+        return None, None
+    scores = [score_quantity(Quantity(b, value.unit), criterion) for b in bounds]
+    return min(scores), max(scores)
 
 
 def _sensitivity(

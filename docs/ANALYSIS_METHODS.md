@@ -1,6 +1,6 @@
 # Analysis Methods
 
-**Status:** eight methods are implemented. They have automated tests but **no independent expert review**. A passing test is not professional validation.
+**Status:** twelve methods and one optional comparison with an external engine are implemented. They have automated tests but **no independent expert review**. A passing test is not professional validation.
 
 All methods are deterministic. No language model takes part in any calculation.
 
@@ -23,7 +23,7 @@ Validity is separate and is judged again on every read:
 | Validity | Meaning |
 | --- | --- |
 | `current` | The inputs and the method are unchanged |
-| `stale` | The boundary, location, time zone, set of climate series, source evidence, or method version has changed since |
+| `stale` | The boundary, location, time zone, set of climate series, source evidence, method version, or (for a boundary) version of the geometry libraries has changed since |
 | `superseded` | A newer execution answers the same question with the same parameters |
 | `no_results` | The execution produced nothing |
 
@@ -35,6 +35,8 @@ Reports, findings, and comparisons use current results only. The history keeps t
 - **Intervals** give the worst case.
 - **Not propagated** always has a reason, for example that an input has no stated uncertainty. It does not mean exact.
 - **Method error bound** is the largest expected deviation of the solar method. It leaves out the uncertainty of the inputs.
+
+Each method also states what it does about five separate sources of uncertainty: the choice of input, measurement, model, numerical error, and scenario. A source is *propagated*, *bounded*, *not quantified*, *negligible*, or *not applicable*. *Not quantified* means that it exists and nobody has measured it here. No number is invented for it.
 
 `GET /api/v1/analysis-methods` states every method's inputs, conditions, errors, units, and limits.
 
@@ -103,6 +105,45 @@ Reports, findings, and comparisons use current results only. The history keeps t
 - **Checked against:** a separate three-dimensional ray calculation.
 - **Limits:** one instant; the overhang is at the window head and wider than the window; surroundings are ignored.
 
+## climate-quality 1.0
+
+- **Method:** counts the stored samples: longest gap, longest stretch of equal samples, samples outside the fixed limits in WMO document CBS/OPAG-IOS/ET AWS-3/Doc. 4(1), and overlapping series of the same variable.
+- **Input:** climate series.
+- **Output:** hours and counts for each series. Overlapping series carry the flag `overlapping_series`.
+- **Checked against:** hand-made synthetic series.
+- **Limits:** a value within the limits can still be wrong. Zero rain and zero radiation do not count as equal samples.
+
+## climate-months 1.0
+
+- **Method:** mean of each calendar month, or mean total for precipitation. Only months without a missing sample are used. The same month of several years is averaged.
+- **Input:** climate series whose interval divides a day.
+- **Output:** number of complete months, and one value for each month found.
+- **Time:** months follow the UTC offset of the series. An instantaneous series that starts one interval after midnight has end stamps, as in weather files, so its midnight sample belongs to the day before.
+- **Checked against:** hand-calculated synthetic series, with leap years and rain totals.
+- **Limits:** describes the supplied period. It is not a climate normal. Wind direction has no arithmetic mean and is left out.
+
+## wind-summary 1.0
+
+- **Method:** pairs a wind speed and a wind direction series with the same place, start, interval, length, and statistic. Counts the times in eight sectors of 45°, centred on north. Speeds below 0.3 m/s are calm (Beaufort number 0) and have no direction.
+- **Input:** climate series.
+- **Output:** samples used, mean speed, calm share, and share of each sector. The shares add up to 100 %.
+- **Checked against:** counts by hand, and generated series that are turned by 45°.
+- **Limits:** the wind at a station is not the wind at the site. Not for wind loads, comfort, or ventilation design.
+
+## setback-area 1.0
+
+- **Method:** all points inside the boundary that are at least the stated setback away from it, by a GEOS buffer in an equal-area projection around the site. The block centre can lie where the turned rectangle stays inside this area.
+- **Input:** verified boundary and a scenario with a setback. Length, width, and facade azimuth are optional.
+- **Output:** area (m²), share of the site, and area of possible block positions (m²). The flag `block_does_not_fit` marks zero positions.
+- **Checked against:** closed formulas for rectangles, a triangle, an L-shape, and a hole, and 72,000 random placements in 12 random shapes.
+- **Limits:** **not a zoning check.** The setback is the user's own number and is the same on every side. No regulation, easement, existing building, or slope is considered.
+
+## pvlib-solar-check 1.0
+
+This comparison runs only if it is named, and only if the optional extra `engines` is installed ([INSTALLATION](INSTALLATION.md)). It calculates the solar position with the NREL algorithm in pvlib and gives its angle to the position of GreenSite. Its results have their own names and never replace those of GreenSite. Its version includes the version of pvlib, so results become stale when pvlib changes. [ENGINE_ADAPTERS](ENGINE_ADAPTERS.md) describes the contract.
+
+Agreement between two programs is not a proof for a real site.
+
 ## Sun path diagram
 
 The diagram in the web interface uses the equations of `solar-position` every ten minutes on 21 March, 21 June, and 21 December. It is a picture, not a stored result: it has no execution record and does not enter comparisons or findings.
@@ -120,8 +161,8 @@ The comparison uses the current result of each scenario for each indicator, also
 
 Each value has its classification and uncertainty, and `contains_synthetic_data` marks the whole comparison.
 
-Scoring is optional. You state each weight and the values that score 0 and 1, and the score is linear between them. Values outside the range are limited, with a note. If one criterion has no usable value, the scenario gets no total. Each weight is also halved and doubled to show whether the order changes. The scores are your judgement, not a sustainability rating.
+Scoring is optional. You state each weight and the values that score 0 and 1, and the score is linear between them. Values outside the range are limited, with a note. If one criterion has no usable value, the scenario gets no total. Each weight is also halved and doubled to show whether the order changes. A score also has a range if every value states its uncertainty: the lowest and highest score that the stated limits allow. A note says when the ranges overlap, or when a value states no uncertainty and there is no range. The scores are your judgement, not a sustainability rating.
 
 ## Not supported
 
-`analysis/registry.py` lists analyses that return `blocked` with a reason: energy demand, daylight, solar irradiation, PV yield, surrounding shading, embodied carbon, flood risk, geotechnical suitability, and zoning compliance.
+`analysis/registry.py` lists analyses that return `blocked` with a reason: energy demand, daylight, solar irradiation, PV yield, surrounding shading, terrain slope, embodied carbon, flood risk, geotechnical suitability, and zoning compliance.

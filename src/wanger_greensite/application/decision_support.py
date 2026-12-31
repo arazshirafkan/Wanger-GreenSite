@@ -55,11 +55,17 @@ class DecisionSupportService:
 
     def assess(self, site_id: str) -> DataAssessment:
         with self.context.unit_of_work() as uow:
-            return assess_data(load_snapshot(uow, site_id, self.methods), self.methods)
+            return assess_data(
+                load_snapshot(uow, site_id, self.methods, self.context.geometry_software),
+                self.methods,
+            )
 
     def advise(self, site_id: str) -> DecisionSupport:
         with self.context.unit_of_work() as uow:
-            return build_findings(load_snapshot(uow, site_id, self.methods), self.methods)
+            return build_findings(
+                load_snapshot(uow, site_id, self.methods, self.context.geometry_software),
+                self.methods,
+            )
 
 
 def assess_data(s: SiteSnapshot, methods: tuple[AnalysisMethod, ...]) -> DataAssessment:

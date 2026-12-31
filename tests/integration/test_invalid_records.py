@@ -11,7 +11,7 @@ from wanger_greensite.bootstrap import Services
 from wanger_greensite.domain.analysis import BlockerCode, Currency, RunStatus
 from wanger_greensite.domain.comparison import InputState
 from wanger_greensite.domain.entities import Site
-from wanger_greensite.domain.errors import InvalidRecordError
+from wanger_greensite.domain.errors import InvalidValueError
 from wanger_greensite.domain.geometry import GeographicPoint
 from wanger_greensite.infrastructure.database import metadata
 from wanger_greensite.infrastructure.settings import Settings
@@ -75,7 +75,7 @@ def test_report_names_an_invalid_record_and_leaves_it_out(
     (invalid,) = export.invalid_records
     assert invalid.id == key
     assert changes.items() <= invalid.document.items()
-    with pytest.raises(InvalidRecordError):
+    with pytest.raises(InvalidValueError):
         services.transfer.import_project(export)
 
 

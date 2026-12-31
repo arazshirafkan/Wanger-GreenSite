@@ -467,6 +467,7 @@ class ScenarioParameterName(StrEnum):
     MAIN_FACADE_AZIMUTH = "main_facade_azimuth"
     WINDOW_HEIGHT = "window_height"
     OVERHANG_DEPTH = "overhang_depth"
+    SETBACK = "setback"
 
 
 SCENARIO_DIMENSIONS: dict[ScenarioParameterName, Dimension] = {
@@ -477,6 +478,7 @@ SCENARIO_DIMENSIONS: dict[ScenarioParameterName, Dimension] = {
     ScenarioParameterName.MAIN_FACADE_AZIMUTH: Dimension.ANGLE,
     ScenarioParameterName.WINDOW_HEIGHT: Dimension.LENGTH,
     ScenarioParameterName.OVERHANG_DEPTH: Dimension.LENGTH,
+    ScenarioParameterName.SETBACK: Dimension.LENGTH,
 }
 
 

@@ -18,6 +18,7 @@ from wanger_greensite.domain.entities import (
     SiteBoundary,
 )
 from wanger_greensite.domain.errors import InvalidRecordError
+from wanger_greensite.domain.geometry import SoftwareVersion
 from wanger_greensite.ports.persistence import UnitOfWork
 
 
@@ -88,7 +89,10 @@ def newest_boundary(uow: UnitOfWork, site_id: str) -> tuple[SiteBoundary | None,
 
 
 def load_snapshot(
-    uow: UnitOfWork, site_id: str, methods: tuple[AnalysisMethod, ...]
+    uow: UnitOfWork,
+    site_id: str,
+    methods: tuple[AnalysisMethod, ...],
+    geometry_software: tuple[SoftwareVersion, ...],
 ) -> SiteSnapshot:
     site = uow.sites.get(site_id)
     boundary, readable = newest_boundary(uow, site_id)
@@ -112,7 +116,7 @@ def load_snapshot(
         *bad_runs,
         *bad_decisions,
     )
-    present = PresentInputs(site, boundary, readable, climate, evidence, methods)
+    present = PresentInputs(site, boundary, readable, climate, evidence, methods, geometry_software)
     return SiteSnapshot(
         project=uow.projects.get(site.project_id),
         site=site,

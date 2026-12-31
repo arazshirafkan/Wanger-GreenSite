@@ -33,3 +33,4 @@ outputs/
 reports/generated/
 *.gpkg-wal
 *.gpkg-shm
+.hypothesis/

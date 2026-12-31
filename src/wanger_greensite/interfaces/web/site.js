@@ -438,6 +438,8 @@ const PARAMETERS = [
   ["floor_to_floor_height", t("Floor-to-floor height"), ["m", "cm", "ft"]],
   ["main_facade_azimuth", t("Direction of the main facade"), ["deg"], t("Clockwise from north: 90 is east, 180 is south.")],
   ["window_height", t("Window height"), ["m", "cm", "ft"]], ["overhang_depth", t("Overhang depth"), ["m", "cm", "ft"]],
+  ["setback", t("Setback from the boundary"), ["m", "ft"],
+    t("The same on every side. State it yourself: no regulation is known here.")],
 ];
 
 async function scenarios(c) {
@@ -536,7 +538,8 @@ function compared(answer, names) {
     answer.notes.length ? h("ul", {}, answer.notes.map((n) => h("li", {}, server(n)))) : null,
     answer.scores.length ? table([t("Scenario"), t("Score, 0 to 1"), t("Parts")], answer.scores.map((x) =>
       [names.get(x.scenario_id), x.total === null
-        ? t`No score. Missing: ${listed(x.missing_criteria.map(words))}` : number(x.total),
+        ? t`No score. Missing: ${listed(x.missing_criteria.map(words))}` : [number(x.total), x.low === null ? null
+          : h("div", { class: "soft small" }, t`${number(x.low)} to ${number(x.high)} with the stated uncertainties`)],
       listed(x.parts.map((p) => `${words(p.indicator)} ${p.score === null ? t("Missing") : number(p.score)}`))]),
     t("Scores")) : null,
     sensitive.length
@@ -560,11 +563,12 @@ function compared(answer, names) {
 // Analysis
 
 async function analysis(c) {
-  const [runs, history, methods, options] = await Promise.all([
+  const [runs, history, methods, unsupported, options] = await Promise.all([
     get(`${c.base}/analyses?limit=20`), get(`${c.base}/analysis-history`), get("/analysis-methods"),
-    all(`${c.base}/scenarios`)]);
+    get("/unsupported-analyses"),     all(`${c.base}/scenarios`)]);
   const names = new Map(options.items.map((x) => [x.id, x.name]));
   const titles = new Map(methods.map((m) => [m.id, known(m.name)]));
+  const checked = new Map(methods.map((m) => [m.id, m.validation_status]));
   const validity = new Map(history.map((x) => [x.execution_id, x]));
   const started = [...new Map(history.map((x) => [x.run_id, x])).values()].reverse();
   const id = c.detail ?? started[0]?.run_id;
@@ -577,8 +581,8 @@ async function analysis(c) {
     { name: "heating_base", label: t("Heating base temperature"), type: "quantity", units: ["degC", "K", "degF"],
       help: t("For heating degree days.") },
     { name: "cooling_base", label: t("Cooling base temperature"), type: "quantity", units: ["degC", "K", "degF"] },
-    { name: "method_ids", label: t("Methods"), type: "checks", options: methods.map((m) => [m.id, known(m.name)]),
-      help: t("Choose none to run all of them. A method without its inputs says what is missing.") },
+    { name: "method_ids", label: t("Methods"), type: "checks", options: methods.map((m) => [m.id, m.on_request ? t`${known(m.name)} (only if chosen)` : known(m.name)]),
+      help: t("Choose none to run the usual ones. A method without its inputs says what is missing.") },
   ], t("Run analysis"), async (values) => {
     const made = await post(`${c.base}/analyses`,
       { ...values, method_ids: values.method_ids.length ? values.method_ids : null });
@@ -588,7 +592,7 @@ async function analysis(c) {
   return [
     invalidBanner(runs.invalid_records),
     section(t("Run an analysis"), start, !run),
-    run ? oneRun(c, run, titles, names, validity) : h("p", { class: "soft" }, t("No analysis has been run yet.")),
+    run ? oneRun(c, run, titles, checked, names, validity) : h("p", { class: "soft" }, t("No analysis has been run yet.")),
     started.length > 1 ? section(t`All runs (${started.length})`, h("ul", { class: "list" }, started.map((x) =>
       h("li", { class: "head" },
         h("a", { href: `#/site/${c.id}/analysis/${x.run_id}`, "aria-current": x.run_id === id ? "true" : null },
@@ -597,9 +601,17 @@ async function analysis(c) {
     section(t("About the methods"), h("div", { class: "stack" }, methods.map((m) => h("div", { class: "tight" },
       h("h3", {}, `${known(m.name)} ${m.version}`), h("p", {}, server(m.description)),
       facts([[t("Needs"), listed(m.required_inputs.map(words))], [t("Applies to"), server(m.applicability)],
-        [t("Checked"), `${words(m.validation_status)}. ${server(m.validation_note)}`]]))))),
+        [t("Checked"), [checkedAs(m), h("div", {}, server(m.validation_note))]]]),
+      h("details", {}, h("summary", {}, t("Sources of uncertainty")),
+        table([t("Source"), t("Treatment"), t("Explanation")], m.uncertainty_budget.map((x) =>
+          [words(x.source), words(x.treatment), server(x.explanation)]), known(m.name))))))),
+    section(t("Not supported, and why"), h("ul", { class: "list" }, unsupported.map((x) =>
+      h("li", {}, h("strong", {}, words(x.id)), " ", tag("blocked"), h("div", {}, server(x.reason)))))),
   ];
 }
+
+/** What supports a method. None of these is a professional certification. */
+const checkedAs = (method) => tag(method.validation_status);
 
 async function sunSection(c) {
   let paths;
@@ -625,7 +637,7 @@ async function sunSection(c) {
         })]), t("Sun position at each hour"))));
 }
 
-function oneRun(c, run, titles, names, validity) {
+function oneRun(c, run, titles, checked, names, validity) {
   const settings = run.parameters;
   // Methods with results first; those that lack an input explain what to add.
   const order = [...run.executions].sort((a, b) => (b.results.length > 0) - (a.results.length > 0));
@@ -641,16 +653,16 @@ function oneRun(c, run, titles, names, validity) {
     run.contains_synthetic_data ? syntheticBanner(t("These results use invented values. Do not use them.")) : null,
     stale.length ? h("div", { class: "problem" }, h("strong", {}, t("Some of these results are out of date.")),
       h("p", {}, t("An input or a method has changed since. Run the analysis again."))) : null,
-    order.map((e) => execution(c, e, titles, validity.get(e.id))));
+    order.map((e) => execution(c, e, titles, checked, validity.get(e.id))));
 }
 
-function execution(c, e, titles, state) {
+function execution(c, e, titles, checked, state) {
   const reasons = [...new Set(e.results.filter((r) => r.uncertainty?.kind === "not_propagated")
     .map((r) => r.uncertainty.reason.replace(/^Not propagated: /, "")))];
   return h("div", { class: "tight" },
     h("div", { class: "head" }, h("h3", {}, titles.get(e.method_id) ?? words(e.method_id)),
-      h("div", { class: "row" }, tag(e.status), state && e.results.length ? tag(state.currency) : null)),
-    state?.reasons.length ? h("p", { class: "soft small" }, server(state.reasons.join(" "))) : null,
+      h("div", { class: "row" }, e.results.length && checked.has(e.method_id) ? tag(checked.get(e.method_id)) : null, tag(e.status), state && e.results.length ? tag(state.currency) : null)),
+    state?.reasons.length && e.results.length ? h("p", { class: "soft small" }, server(state.reasons.join(" "))) : null,
     e.blockers.length ? h("ul", {}, e.blockers.map((b) => h("li", {}, server(b.explanation)))) : null,
     e.results.length ? table([t("Result"), t("Value"), t("Uncertainty"), t("Based on")], e.results.map((r) => [
       [words(r.indicator), r.subject ? h("div", { class: "soft small" }, words(r.subject)) : null],
@@ -660,6 +672,7 @@ function execution(c, e, titles, state) {
       [known_(r), flags(r.flags.filter((f) => f.code !== "synthetic_input"))]]),
     titles.get(e.method_id) ?? e.method_id) : null,
     reasons.length ? h("p", { class: "soft small" }, t`Not propagated: ${server(reasons.join(" "))}`) : null,
+    e.engine ? h("p", { class: "soft small" }, t`Computed by the external engine ${`${e.engine.name} ${e.engine.version}`}.`) : null,
     e.results.length ? h("details", {}, h("summary", {}, t("Inputs and limits")), facts([
       [t("Inputs"), listed(e.inputs.map((i) => server(i.description)))],
       [t("Sources"), c.sources([...new Set(e.inputs.flatMap((i) => i.evidence_ids))]) || t("None")],

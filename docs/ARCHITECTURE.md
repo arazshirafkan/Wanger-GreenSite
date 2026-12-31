@@ -81,17 +81,17 @@ CLI, API, and UI are delivery mechanisms. They call application use cases and mu
 | --- | --- | --- |
 | `domain` | Entities, value objects, result and comparison contracts | standard library only |
 | `ports` | Persistence, geospatial, clock, and identifier interfaces | `domain` |
-| `analysis` | Engine contract and the built-in methods | `domain` |
+| `analysis` | Engine contracts and the built-in methods | `domain` |
 | `application` | Use cases | `domain`, `ports`, `analysis`, `reporting` |
 | `reporting` | Report contract and Markdown rendering | `domain` |
-| `adapters` | pyproj and Shapely processing; GeoJSON | `domain`, `ports` |
+| `adapters` | pyproj and Shapely processing; GeoJSON, EPW, and CSV; pvlib | `domain`, `ports`, and `analysis/contracts.py` |
 | `infrastructure` | Database, migrations, settings | any inner layer |
 | `interfaces` | HTTP API, web interface, command line, demo | any layer |
 | `bootstrap.py` | Connects use cases to adapters | any layer |
 
 `tests/unit/test_architecture.py` enforces the import rules for the first six packages.
 
-An external engine is added by implementing `AnalysisEngine` in `analysis/contracts.py`. It maps its output to Wanger's `IndicatorOutput`; the workflow then adds method version, input and evidence references, classification, and quality flags.
+An external engine implements `ExternalEngine` in `analysis/contracts.py`. [ENGINE_ADAPTERS](ENGINE_ADAPTERS.md) has the rules and an evaluation of candidate tools. An engine cannot replace a result of GreenSite.
 
 `interfaces/views.py` defines the API responses, so stored records can change without changing the API.
 
@@ -107,6 +107,24 @@ Each use case is one transaction. An error rolls everything back.
 ## Invalid stored records
 
 A record is checked again when it is read. If it breaks a rule, it is never used or silently dropped: lists, reports, and exports name it with the reason, and analyses that need it are blocked. Other records are unaffected.
+
+## Preparing for a hosted version
+
+Not implemented, and not authorized. GreenSite is **not** ready for a network. If the owner decides on a hosted version, these parts are needed, and the present design leaves room for each:
+
+| Need | Where it would go | What exists now |
+| --- | --- | --- |
+| Authentication | In front of the API, by an established identity provider (OpenID Connect) | Nothing |
+| Roles and permissions | In the application services, so that the API and command line follow the same rules | Every use case is one method of a service |
+| Separation of projects | A project identifier on every query, tested for each endpoint | Records belong to a project; there is no owner |
+| Rate and size limits | In front of the API, plus a limit on stored data for each project | Limits for one request |
+| Audit trail | A record of who did what, which nobody can change | A change history without a person |
+| File storage | A port with an object store and a virus check | Files in the database, with checksums |
+| Encryption | TLS in front of the API, and encrypted disks | Nothing |
+| Backup and recovery | Database backups with a tested restore | Project export |
+| Long calculations | A queue and separate worker processes | Calculations run within a request |
+
+A security review by someone outside the implementation comes before the first user.
 
 Not implemented: provider ports for climate, terrain, maps, or file storage. No V1 use case needs them.
 

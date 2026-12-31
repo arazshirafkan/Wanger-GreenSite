@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "wanger-greensite"
-version = "1.0.0rc1"
+version = "1.1.0rc1"
 description = "Evidence-driven site intelligence for sustainable building feasibility."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,8 +25,11 @@ dependencies = [
 greensite = "wanger_greensite.interfaces.cli:main"
 
 [project.optional-dependencies]
+# External engines. GreenSite works without them; their methods are then blocked.
+engines = ["pvlib>=0.13,<0.17"]
 dev = [
   "httpx2>=2.18,<3",
+  "hypothesis>=6.130,<7",
   "mypy>=2.5,<3",
   "pytest>=9.0.3,<10",
   "ruff>=0.9,<1",
@@ -56,6 +59,6 @@ strict = true
 packages = ["wanger_greensite"]
 
 [[tool.mypy.overrides]]
-# Shapely ships no type information.
-module = ["shapely.*"]
+# Shapely ships no type information. pvlib and its pandas are optional.
+module = ["shapely.*", "pvlib.*", "pandas.*"]
 ignore_missing_imports = true

@@ -4,7 +4,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
+from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput, budget
 from wanger_greensite.analysis.solar import MAX_ANGLE_ERROR_DEG, sun_day, sun_position
 from wanger_greensite.analysis.uncertainty import boundary_uncertainty
 from wanger_greensite.domain.analysis import (
@@ -13,6 +13,7 @@ from wanger_greensite.domain.analysis import (
     InputKind,
     InputName,
     OutputDefinition,
+    UncertaintyTreatment,
     ValidationStatus,
 )
 from wanger_greensite.domain.climate_files import implausible_count
@@ -34,6 +35,12 @@ from wanger_greensite.domain.quantities import (
 
 FACINGS = ("north", "east", "south", "west")
 MINUTES_PER_DAY = 1440
+T = UncertaintyTreatment
+_ROUNDING = (T.NEGLIGIBLE, "Rounding of double precision only.")
+_NO_SCENARIO = (T.NOT_APPLICABLE, "No scenario takes part.")
+_DEFINED = (T.NOT_APPLICABLE, "The result is a definition, not a model.")
+_NOT_LEGAL = (T.NOT_QUANTIFIED, "Whether the boundary is the legal one is not assessed.")
+_NOT_LOCATED = (T.NOT_QUANTIFIED, "The location has no stated uncertainty.")
 
 
 class SiteGeometryEngine:
@@ -69,6 +76,13 @@ class SiteGeometryEngine:
         validation_note="Checked against closed-form, grid-square, and GeographicLib references.",
         uncertainty_note="A stated position uncertainty is carried through to area and perimeter, "
         "with independent errors between vertices. It is not carried through to the other results.",
+        uncertainty_budget=budget(
+            input=_NOT_LEGAL,
+            measurement=(T.PROPAGATED, "The stated position uncertainty of the vertices."),
+            model=(T.NOT_QUANTIFIED, "The ground is treated as level."),
+            numerical=_ROUNDING,
+            scenario=_NO_SCENARIO,
+        ),
         supported_geometry="Valid Polygon or MultiPolygon, with holes, of up to 10,000 vertices.",
         supported_crs="Geographic or projected EPSG or OGC CRSs on an Earth datum. Not west-axis "
         "CRSs.",
@@ -130,6 +144,13 @@ class BoundaryOrientationEngine:
         validation_note="Checked against rectangles constructed at known geodesic bearings.",
         uncertainty_note="A position uncertainty of the boundary is not carried through to "
         "bearings.",
+        uncertainty_budget=budget(
+            input=_NOT_LEGAL,
+            measurement=(T.NOT_QUANTIFIED, "The boundary position is not carried through."),
+            model=_DEFINED,
+            numerical=_ROUNDING,
+            scenario=_NO_SCENARIO,
+        ),
         supported_geometry="Valid Polygon or MultiPolygon, with holes, of up to 10,000 vertices.",
         supported_crs="Geographic or projected EPSG or OGC CRSs on an Earth datum. Not west-axis "
         "CRSs.",
@@ -176,6 +197,13 @@ _SOLAR_UNCERTAINTY = (
     "Results state the largest expected deviation of the method. The uncertainty of the location "
     "is not stated, so it is not propagated."
 )
+_SOLAR_BUDGET = budget(
+    input=_NOT_LOCATED,
+    measurement=(T.NOT_APPLICABLE, "No measurement takes part."),
+    model=(T.BOUNDED, "The largest difference to reference implementations, rounded up."),
+    numerical=_ROUNDING,
+    scenario=_NO_SCENARIO,
+)
 _ANGLE_ERROR = "Rounded up from the largest difference to reference implementations"
 
 
@@ -200,6 +228,7 @@ class SolarPositionEngine:
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note=_SOLAR_NOTE,
         uncertainty_note=_SOLAR_UNCERTAINTY,
+        uncertainty_budget=_SOLAR_BUDGET,
         supported_geometry="A point: the boundary centroid, or else the stated site location.",
         supported_crs="Any CRS supported for boundaries; WGS 84 for a stated location.",
         preconditions=("The instant has a UTC offset.",),
@@ -273,6 +302,7 @@ class SolarDayEngine:
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note=_SOLAR_NOTE,
         uncertainty_note=_SOLAR_UNCERTAINTY,
+        uncertainty_budget=_SOLAR_BUDGET,
         supported_geometry="A point: the boundary centroid, or else the stated site location.",
         supported_crs="Any CRS supported for boundaries; WGS 84 for a stated location.",
         preconditions=("The time zone is an IANA name, so its clock changes are known.",),
@@ -413,6 +443,13 @@ class ClimateSummaryEngine:
         validation_note="Arithmetic checked against hand-calculated synthetic examples.",
         uncertainty_note="Only means and totals carry an upper limit from the stated sample "
         "uncertainty. The effect on extremes and degree days is not established.",
+        uncertainty_budget=budget(
+            input=(T.NOT_QUANTIFIED, "Whether the series represents the site is not assessed."),
+            measurement=(T.PROPAGATED, "An upper limit for means and totals only."),
+            model=_DEFINED,
+            numerical=_ROUNDING,
+            scenario=_NO_SCENARIO,
+        ),
         preconditions=("Samples are evenly spaced, and missing ones are marked.",),
         error_conditions=("The run is partial when samples are missing.",),
     )

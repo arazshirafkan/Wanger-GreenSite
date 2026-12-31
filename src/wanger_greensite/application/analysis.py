@@ -3,12 +3,18 @@
 import hashlib
 import json
 import logging
+import time
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from wanger_greensite.analysis.contracts import AnalysisEngine, AnalysisInputs, IndicatorOutput
+from wanger_greensite.analysis.contracts import (
+    AnalysisEngine,
+    AnalysisInputs,
+    ExternalEngine,
+    IndicatorOutput,
+)
 from wanger_greensite.analysis.solar import MAX_ANGLE_ERROR_DEG, sun_path
 from wanger_greensite.application.context import (
     Context,
@@ -81,6 +87,9 @@ class AnalysisService:
     engines: tuple[AnalysisEngine, ...]
     unsupported: dict[str, str]
 
+    def __post_init__(self) -> None:
+        check_engines(self.engines)
+
     def methods(self) -> tuple[AnalysisMethod, ...]:
         return tuple(engine.method for engine in self.engines)
 
@@ -107,6 +116,10 @@ class AnalysisService:
             if local_instant is not None:
                 parameters = _with_local_instant(parameters, local_instant, site.time_zone)
             boundary, _ = newest_boundary(uow, site_id)
+            if boundary and boundary.verification.software != self.geospatial.software():
+                # The stored measures come from other library versions. Measure again.
+                measured = self.geospatial.verify(boundary.geometry, boundary.crs, site.location)
+                boundary = replace(boundary, verification=measured)
             _, bad_boundaries = uow.boundaries.scan(site_id)
             series, bad_series = uow.climate_series.scan(site_id)
             inputs = AnalysisInputs(
@@ -120,7 +133,9 @@ class AnalysisService:
             )
             if method_ids is None:
                 method_ids = [
-                    m.id for m in self.methods() if m.needs_scenario is (scenario is not None)
+                    m.id
+                    for m in self.methods()
+                    if m.needs_scenario is (scenario is not None) and not m.on_request
                 ]
             method_ids = list(dict.fromkeys(method_ids))
             if not method_ids:
@@ -158,7 +173,9 @@ class AnalysisService:
     def history(self, site_id: str) -> tuple[ExecutionState, ...]:
         """Return every execution of a site and whether its results are still valid."""
         with self.context.unit_of_work() as uow:
-            return load_snapshot(uow, site_id, self.methods()).history.states
+            return load_snapshot(
+                uow, site_id, self.methods(), self.context.geometry_software
+            ).history.states
 
     def sun_paths(self, site_id: str, year: int) -> SunPaths:
         """Return the path of the sun on three days of a year, for a diagram."""
@@ -230,11 +247,19 @@ class AnalysisService:
             inputs=used,
             input_fingerprint=_input_fingerprint(method, used),
         )
+        external = engine if isinstance(engine, ExternalEngine) else None
+        if external is not None:
+            execution = replace(execution, engine=external.software)
+            if external.unavailable is not None:
+                blocker = Blocker(BlockerCode.ENGINE_UNAVAILABLE, external.unavailable)
+                return replace(execution, blockers=(blocker,))
         missing = missing_inputs(method, inputs)
         if missing:
             return replace(execution, blockers=tuple(_blocker(name, inputs) for name in missing))
+        started = time.perf_counter()
         try:
             outputs = engine.execute(inputs)
+            check_outputs(method, outputs)
             results = tuple(self._result(method, output, inputs) for output in outputs)
         except DomainError as error:
             return _failed(execution, BlockerCode.NOT_APPLICABLE, error.message)
@@ -259,12 +284,13 @@ class AnalysisService:
             status=RunStatus.PARTIAL if incomplete or left_out else RunStatus.SUCCEEDED,
             blockers=left_out,
             results=results,
+            duration_ms=round(1000 * (time.perf_counter() - started)),
         )
 
     def _result(
         self, method: AnalysisMethod, output: IndicatorOutput, inputs: AnalysisInputs
     ) -> AnalysisResult:
-        references = _references(method, output.uses, output.subject, inputs)
+        references = _references(method, output.uses, _series_of(output), inputs)
         # Parameters are choices about what to ask, not uncertain knowledge.
         used = [r for r in references if r.kind is not InputKind.PARAMETER]
         flags = [*output.flags]
@@ -298,6 +324,38 @@ class AnalysisService:
             subject=output.subject,
             synthetic=any(r.synthetic for r in used),
         )
+
+
+def check_outputs(method: AnalysisMethod, outputs: Sequence[IndicatorOutput]) -> None:
+    """Refuse outputs that the method did not declare. An engine can be faulty."""
+    units = {o.indicator: o.unit for o in method.outputs}
+    for output in outputs:
+        value = output.value
+        if output.indicator not in units:
+            raise ValueError(f"{method.id} returned the undeclared {output.indicator}")
+        declared = units[output.indicator]
+        if isinstance(value, Quantity) and declared is not None and value.unit is not declared:
+            raise ValueError(f"{method.id} returned {output.indicator} in {value.unit}")
+
+
+def check_engines(engines: Sequence[AnalysisEngine]) -> None:
+    """An external engine must not take the place of another method or of its indicators."""
+    ids = [e.method.id for e in engines]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Two engines have the same method id.")
+    own = {
+        o.indicator for e in engines if not isinstance(e, ExternalEngine) for o in e.method.outputs
+    }
+    for engine in engines:
+        if isinstance(engine, ExternalEngine):
+            if own & {o.indicator for o in engine.method.outputs} or not engine.method.on_request:
+                raise ValueError(f"{engine.method.id} would replace results of GreenSite.")
+
+
+def _series_of(output: IndicatorOutput) -> tuple[str, ...] | None:
+    if output.series_ids:
+        return output.series_ids
+    return None if output.subject is None else (output.subject,)
 
 
 def missing_inputs(method: AnalysisMethod, inputs: AnalysisInputs) -> tuple[InputName, ...]:
@@ -373,7 +431,10 @@ def _method_inputs(method: AnalysisMethod, inputs: AnalysisInputs) -> tuple[Inpu
 
 
 def _references(
-    method: AnalysisMethod, uses: Collection[InputKind], subject: str | None, inputs: AnalysisInputs
+    method: AnalysisMethod,
+    uses: Collection[InputKind],
+    series_ids: tuple[str, ...] | None,
+    inputs: AnalysisInputs,
 ) -> tuple[InputReference, ...]:
     references: list[InputReference] = []
     site, boundary, scenario = inputs.site, inputs.boundary, inputs.scenario
@@ -410,7 +471,7 @@ def _references(
                 series.synthetic,
             )
             for series in inputs.climate_series
-            if subject in (None, series.id)
+            if series_ids is None or series.id in series_ids
         )
     if InputKind.SCENARIO in uses and scenario is not None:
         references.append(
@@ -441,7 +502,7 @@ def _method_parameters(method: AnalysisMethod, inputs: AnalysisInputs) -> dict[s
         values["date"] = parameters.day.isoformat()
     if InputName.TIME_ZONE in method.required_inputs and inputs.site.time_zone:
         values["time_zone"] = inputs.site.time_zone
-    if InputName.CLIMATE_SERIES in method.required_inputs:
+    if {InputName.HEATING_BASE, InputName.COOLING_BASE} & set(method.optional_inputs):
         for name in ("heating_base", "cooling_base"):
             base = getattr(parameters, name)
             if base is not None:

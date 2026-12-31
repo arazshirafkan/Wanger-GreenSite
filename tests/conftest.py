@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import hypothesis
 import pytest
 import sqlalchemy as sa
 
@@ -15,6 +16,10 @@ from wanger_greensite.domain.entities import Evidence, EvidenceType, Project, Si
 from wanger_greensite.domain.geometry import BoundaryGeometry, CoordinateReference
 from wanger_greensite.infrastructure.database import create_engine, metadata
 from wanger_greensite.infrastructure.settings import Settings
+
+# The same generated input on every run and machine, and no limit on the time of one example.
+hypothesis.settings.register_profile("greensite", derandomize=True, deadline=None)
+hypothesis.settings.load_profile("greensite")
 
 NOW = datetime(2026, 1, 1, 12, tzinfo=UTC)
 UTM32 = CoordinateReference("EPSG", "25832")

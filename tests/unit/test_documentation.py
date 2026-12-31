@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from wanger_greensite.analysis.registry import default_engines
+from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
+from wanger_greensite.bootstrap import installed_engines
+from wanger_greensite.domain.analysis import UncertaintySource
 from wanger_greensite.interfaces.cli import _parser
 
 ROOT = Path(__file__).parents[2]
@@ -31,9 +33,11 @@ def test_links_and_named_files_exist(path: Path) -> None:
 
 def test_every_method_is_documented_and_complete() -> None:
     text = read("docs/ANALYSIS_METHODS.md")
-    for engine in default_engines():
+    for engine in installed_engines(PyprojGeospatialProcessor()):
         method = engine.method
-        assert f"## {method.id} {method.version}\n" in text, method.id
+        # The version of an external engine depends on the installation.
+        assert f"## {method.id} {method.version.split(' (')[0]}\n" in text, method.id
+        assert {s.source for s in method.uncertainty_budget} == set(UncertaintySource), method.id
         assert method.required_inputs and method.outputs and method.limitations, method.id
         assert method.preconditions and method.uncertainty_note and method.units, method.id
         assert method.supported_geometry and method.supported_crs, method.id

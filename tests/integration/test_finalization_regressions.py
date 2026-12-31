@@ -7,12 +7,16 @@ import copy
 import json
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 from starlette.testclient import TestClient
 
-from wanger_greensite.bootstrap import Services
+from tests.conftest import UTM32, rectangle
+from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
+from wanger_greensite.bootstrap import Services, build_services
+from wanger_greensite.domain.analysis import Currency
 from wanger_greensite.domain.entities import (
     Evidence,
     EvidenceType,
@@ -21,6 +25,7 @@ from wanger_greensite.domain.entities import (
     Site,
 )
 from wanger_greensite.domain.errors import InvalidValueError
+from wanger_greensite.domain.geometry import SoftwareVersion
 from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import Quantity, Unit
 from wanger_greensite.infrastructure.settings import Settings
@@ -191,3 +196,25 @@ def test_ra05_wind_directions_are_compared_on_the_circle(
         if f.category.value == "conflicting_evidence"
     ]
     assert bool(found) is conflict
+
+
+def test_ra14_another_geometry_library_makes_results_stale(tmp_path: Path) -> None:
+    class Newer(PyprojGeospatialProcessor):
+        def software(self) -> tuple[SoftwareVersion, ...]:
+            return (SoftwareVersion("pyproj", "99"), *super().software()[1:])
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path}/a.db")
+    old = build_services(settings)
+    project = old.projects.create({"name": "Synthetic"})
+    site = old.sites.register(project.id, {"name": "Synthetic"})
+    square = rectangle(500_000, 5_700_000, 50, 50)
+    old.sites.set_boundary(site.id, square, UTM32, Classification.ASSUMED, ())
+    old.analysis.run(site.id, method_ids=["site-geometry"])
+    assert old.analysis.history(site.id)[0].currency is Currency.CURRENT
+    old.engine.dispose()
+    new = build_services(settings, geospatial=Newer())
+    (state,) = new.analysis.history(site.id)
+    assert state.currency is Currency.STALE and "geometry libraries" in state.reasons[0]
+    new.analysis.run(site.id, method_ids=["site-geometry"])
+    assert new.analysis.history(site.id)[1].currency is Currency.CURRENT
+    new.engine.dispose()

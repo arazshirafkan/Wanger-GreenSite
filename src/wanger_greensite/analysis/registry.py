@@ -1,11 +1,17 @@
 """The methods this version supports, and those it explicitly does not."""
 
-from wanger_greensite.analysis.contracts import AnalysisEngine
+from wanger_greensite.analysis.climate_methods import (
+    ClimateQualityEngine,
+    MonthlyClimateEngine,
+    WindSummaryEngine,
+)
+from wanger_greensite.analysis.contracts import AnalysisEngine, PlotGeometry
 from wanger_greensite.analysis.scenario_methods import (
     FacadeSunEngine,
     ScenarioMassingEngine,
     ScenarioSiteUseEngine,
 )
+from wanger_greensite.analysis.setback import SetbackAreaEngine
 from wanger_greensite.analysis.site_methods import (
     BoundaryOrientationEngine,
     ClimateSummaryEngine,
@@ -22,6 +28,8 @@ UNSUPPORTED_ANALYSES: dict[str, str] = {
     "is not enough.",
     "pv-yield": "Needs irradiance data, a system design, and a validated yield engine.",
     "surrounding-shading": "Needs verified geometry of surrounding buildings and terrain.",
+    "terrain-slope": "Needs an elevation model with a known source, resolution, and height "
+    "reference.",
     "embodied-carbon": "Needs material quantities and licensed emission-factor data.",
     "flood-risk": "Needs authoritative hazard data and professional assessment.",
     "geotechnical-suitability": "Needs a ground investigation by a geotechnical engineer.",
@@ -29,14 +37,18 @@ UNSUPPORTED_ANALYSES: dict[str, str] = {
 }
 
 
-def default_engines() -> tuple[AnalysisEngine, ...]:
+def default_engines(geometry: PlotGeometry) -> tuple[AnalysisEngine, ...]:
     return (
         SiteGeometryEngine(),
         BoundaryOrientationEngine(),
         SolarPositionEngine(),
         SolarDayEngine(),
         ClimateSummaryEngine(),
+        ClimateQualityEngine(),
+        MonthlyClimateEngine(),
+        WindSummaryEngine(),
         ScenarioMassingEngine(),
         ScenarioSiteUseEngine(),
+        SetbackAreaEngine(geometry),
         FacadeSunEngine(),
     )

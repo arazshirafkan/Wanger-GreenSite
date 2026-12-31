@@ -76,6 +76,8 @@ Licenses are from PyPI metadata on 2026-12-31. This is an inventory, not legal a
 | SQLAlchemy | MIT | Database access |
 | Alembic | MIT | Schema migrations |
 | tzdata | Apache-2.0 | Time zones on systems without them |
+| pvlib | BSD-3-Clause | Optional extra `engines`: comparison of the solar position |
+| Hypothesis | MPL-2.0 | Development only: generated test input |
 | pytest, mypy, Ruff | MIT | Development only |
 | httpx2 | BSD-3-Clause AND MIT | Development only: API tests |
 

@@ -199,7 +199,7 @@ def test_complete_workflow(client: TestClient, project_id: str, site_id: str) ->
 
 def test_health_methods_and_openapi(client: TestClient) -> None:
     assert client.get(f"{API}/health").json()["status"] == "ok"
-    assert len(client.get(f"{API}/analysis-methods").json()) == 8
+    assert len(client.get(f"{API}/analysis-methods").json()) == 13
     assert f"{API}/sites/{{site_id}}/analyses" in client.get("/openapi.json").json()["paths"]
 
 
