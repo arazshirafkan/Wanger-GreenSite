@@ -92,7 +92,15 @@ A failed or incomplete upstream step must produce an explicit failure or warning
 
 ## Integration strategy
 
-Prefer open standards and stable interfaces. Evaluate IFC, GeoJSON, GeoPackage, CSV, and documented APIs according to the actual exchange need. Integrate mature simulation engines where appropriate; do not claim equivalence to them without benchmark and validation work.
+The governing strategy is documented in `docs/INTEGRATION_AND_COMPETITIVE_STRATEGY.md` and ADR 0002.
+
+Wanger owns the canonical domain contracts, evidence/provenance, orchestration, normalization, scenario comparison, and decision/report workflow. Specialist engines and datasets are integrated through narrow, replaceable ports/adapters when their technical, licensing, commercial, cost, privacy, and validation conditions are acceptable.
+
+Use open and portable standards such as IFC, GeoJSON, GeoPackage, and CSV where appropriate. Provider-specific payloads must remain at adapter boundaries. Normalization must preserve method/engine identity and version, units, assumptions, coverage, provenance, quality, uncertainty, and limitations; never imply that different methods are interchangeable merely because their outputs share a unit.
+
+Design for graceful degradation and provider substitution where feasible. Every strategically important integration needs a documented fallback/export/exit path. API access alone does not grant commercial embedding, redistribution, or resale rights.
+
+Phase 0 may propose minimal ports and canonical contracts but must not implement speculative adapters, plugin frameworks, external calls, credentials, or paid integrations.
 
 ## Explicit non-goals
 
