@@ -157,7 +157,7 @@
     "Not available": "در دسترس نیست",
     "Not established": "اثبات‌نشده",
     "Not provided": "ارائه‌نشده",
-    "Not quantified": "نامعلوم",
+    "Not quantified": "کمّی نشده",
     "Not stated": "ذکر نشده",
     "Numerical": "عددی",
     "Observation": "مشاهده",
@@ -1056,6 +1056,7 @@
     "Zero radiation and zero rain do not count as a stretch of equal samples.": "تابش صفر و بارش صفر بازهٔ نمونه‌های مساوی به حساب نمی‌آید.",
     "Arcs at inner corners are drawn with 256 chords per circle.": "کمان گوشه‌های داخلی با 256 وتر در هر دایره رسم می‌شود.",
     "Mean wind speed, share of calm, and share of the time that the wind comes from each of eight compass sectors, from a speed and a direction series with the same times.": "میانگین سرعت باد، سهم هوای آرام و سهم زمانی که باد از هر یک از هشت جهت قطب‌نما می‌آید، از یک سری سرعت و یک سری جهت با زمان‌های یکسان.",
-    "The geometry libraries have a different version now.": "نسخهٔ کتابخانه‌های هندسه اکنون فرق دارد."
+    "The geometry libraries have a different version now.": "نسخهٔ کتابخانه‌های هندسه اکنون فرق دارد.",
+    "Years 1901 to 2099.": "سال‌های 1901 تا 2099."
   }
 }

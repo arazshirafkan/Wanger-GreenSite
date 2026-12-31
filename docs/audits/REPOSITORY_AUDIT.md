@@ -49,7 +49,8 @@ Measured on Linux from a clean checkout of `55307fe`, before any change:
 | RA08 | P2 | Fixed | The original climate file is not kept |
 | RA09 | P2 | Fixed | Two different programs have the same version |
 | RA14 | P2 | Fixed | A new geometry library did not make old results stale |
-| RA10 | P2 | See CI | Windows and macOS were never tested |
+| RA10 | P2 | Fixed | Windows and macOS were never tested |
+| RA15 | P3 | Fixed | One method text was shown in English on Persian pages |
 | RA11 | P3 | Accepted | The setback area is slow for an extreme outline |
 | RA12 | P2 | Open, owner | Session links in 13 public commit messages |
 | RA13 | P2 | Open, owner | No license |
@@ -127,7 +128,14 @@ No P0 finding was confirmed.
 ### RA10: Windows and macOS were never tested
 
 - **Files:** `.github/workflows/ci.yml`
-- **Correction:** CI jobs for both. Their result is in [V1_FINAL_ACCEPTANCE_REPORT](../release/V1_FINAL_ACCEPTANCE_REPORT.md).
+- **Correction:** CI jobs for both. Both passed on their first run, without a change to the program.
+
+### RA15: one method text was shown in English on Persian pages
+
+- **Files:** `reporting/fa.json`, `tests/unit/test_translation.py`
+- **Reproduce:** open *About the methods* in Persian and read "Years 1901 to 2099."
+- **Reason:** the test that searches the source for texts overlooked it.
+- **Correction:** the translation, and a test of every text of every method. **Verified by:** `test_every_method_text_is_shown_in_persian`
 
 ### RA11: the setback area is slow for an extreme outline
 

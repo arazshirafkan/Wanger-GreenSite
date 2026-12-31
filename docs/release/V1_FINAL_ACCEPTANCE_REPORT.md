@@ -46,15 +46,24 @@ Run locally on Linux on 2026-12-31:
 
 | Check | Passed | Failed | Skipped |
 | --- | --- | --- | --- |
-| Python 3.12 with SQLite and PostgreSQL 16 | 664 | 0 | 0 |
-| Python 3.13 with SQLite | 643 | 0 | 21 |
-| Python 3.14 with SQLite | 643 | 0 | 21 |
+| Python 3.12 with SQLite and PostgreSQL 16 | 665 | 0 | 0 |
+| Python 3.13 with SQLite | 644 | 0 | 21 |
+| Python 3.14 with SQLite | 644 | 0 | 21 |
 | Browser tests in Chromium | 9 | 0 | 0 |
 | Ruff, mypy, build, wheel installation, pip-audit, Bandit | All | 0 | 0 |
 
 The 21 skipped tests need the address of a disposable PostgreSQL database. The PostgreSQL run and CI run them. Two warnings are expected: a test asks for transformation grids that are deliberately not installed.
 
-Tests on Windows and macOS run in CI only.
+CI on commit `83074e5`, all jobs passed:
+
+| Job | Passed | Skipped |
+| --- | --- | --- |
+| Windows, Python 3.12, SQLite | 625 | 40 |
+| macOS, Python 3.12, SQLite | 625 | 40 |
+| Linux with PostgreSQL 16, Python 3.12, 3.13, and 3.14 | All | Browser tests, which have their own job |
+| Browser, lint, types, build, security | All | 0 |
+
+The 40 skipped tests need PostgreSQL (21), pvlib (18), or Playwright (1 file).
 
 ## Performance
 

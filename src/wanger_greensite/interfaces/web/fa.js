@@ -457,7 +457,7 @@ export const FA = {
   "Choices": "انتخاب‌ها",
   "Column in the file": "ستون در فایل",
   "Imported series": "سری‌های واردشده",
-  "Source": "منبع",
+  "Source": "منشأ",
   "Sources of uncertainty": "منشأهای عدم قطعیت",
   "Treatment": "برخورد روش",
   "Explanation": "توضیح",

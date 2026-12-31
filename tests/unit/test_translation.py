@@ -210,3 +210,15 @@ def test_long_texts_are_translated_quickly() -> None:
     start = time.perf_counter()
     assert name[:20] in persian.translate(f"Scenario '{name}' has no results.")
     assert time.perf_counter() - start < 5
+
+
+def test_every_method_text_is_shown_in_persian() -> None:
+    """Also those that the search in the source misses, such as "Years 1901 to 2099."."""
+    for engine in installed_engines(PyprojGeospatialProcessor()):
+        m = engine.method
+        texts = [m.description, m.applicability, m.validation_note, m.uncertainty_note, m.units]
+        texts += [*m.limitations, *m.preconditions, *m.error_conditions]
+        texts += [*(o.description for o in m.outputs), m.supported_geometry, m.supported_crs]
+        texts += [s.explanation for s in m.uncertainty_budget]
+        for text in texts:
+            assert re.search("[\u0600-\u06ff]", persian.translate(text)), text
