@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main", "claude/greensite-v1-release-candidate", "claude/greensite-local-ui"]
+    branches: ["main", "claude/greensite-v1-release-candidate"]
+  # Also for a pull request that builds on another one.
   pull_request:
-    branches: ["main"]
 
 permissions:
   contents: read
