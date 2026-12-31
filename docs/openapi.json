@@ -6588,7 +6588,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -6598,7 +6598,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -6608,7 +6608,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -6618,7 +6618,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Get Analysis",
@@ -6653,7 +6653,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -6663,7 +6663,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -6673,7 +6673,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -6683,7 +6683,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Methods",
@@ -6736,7 +6736,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -6746,7 +6746,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -6756,7 +6756,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -6766,7 +6766,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Review Assumption",
@@ -6807,7 +6807,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -6817,7 +6817,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -6827,7 +6827,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -6837,7 +6837,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Validate Boundary",
@@ -6869,7 +6869,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -6879,7 +6879,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -6889,7 +6889,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -6899,7 +6899,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Health",
@@ -6956,7 +6956,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -6966,7 +6966,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -6976,7 +6976,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -6986,7 +6986,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Projects",
@@ -7025,7 +7025,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7035,7 +7035,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7045,7 +7045,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7055,7 +7055,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Create Project",
@@ -7097,7 +7097,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7107,7 +7107,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7117,7 +7117,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7127,7 +7127,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Import Project",
@@ -7173,7 +7173,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7183,7 +7183,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7193,7 +7193,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7203,7 +7203,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Delete Project",
@@ -7244,7 +7244,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7254,7 +7254,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7264,7 +7264,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7274,7 +7274,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Get Project",
@@ -7325,7 +7325,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7335,7 +7335,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7345,7 +7345,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7355,7 +7355,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Update Project",
@@ -7422,7 +7422,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7432,7 +7432,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7442,7 +7442,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7452,7 +7452,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Decisions",
@@ -7503,7 +7503,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7513,7 +7513,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7523,7 +7523,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7533,7 +7533,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Record Decision",
@@ -7600,7 +7600,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7610,7 +7610,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7620,7 +7620,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7630,7 +7630,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Evidence",
@@ -7681,7 +7681,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7691,7 +7691,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7701,7 +7701,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7711,7 +7711,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Register Evidence",
@@ -7754,7 +7754,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7764,7 +7764,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7774,7 +7774,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7784,7 +7784,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Export Project",
@@ -7851,7 +7851,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7861,7 +7861,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7871,7 +7871,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7881,7 +7881,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Sites",
@@ -7932,7 +7932,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -7942,7 +7942,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -7952,7 +7952,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -7962,7 +7962,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Register Site",
@@ -7994,7 +7994,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8004,7 +8004,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8014,7 +8014,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8024,7 +8024,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      },
      "503": {
       "content": {
@@ -8034,7 +8034,7 @@
         }
        }
       },
-      "description": "Service Unavailable"
+      "description": "Not ready"
      }
     },
     "summary": "Ready",
@@ -8077,7 +8077,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8087,7 +8087,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8097,7 +8097,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8107,7 +8107,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Get Scenario",
@@ -8150,7 +8150,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8160,7 +8160,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8170,7 +8170,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8180,7 +8180,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Get Site",
@@ -8231,7 +8231,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8241,7 +8241,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8251,7 +8251,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8261,7 +8261,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Update Site",
@@ -8328,7 +8328,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8338,7 +8338,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8348,7 +8348,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8358,7 +8358,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Analyses",
@@ -8409,7 +8409,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8419,7 +8419,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8429,7 +8429,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8439,7 +8439,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Run Analysis",
@@ -8487,7 +8487,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8497,7 +8497,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8507,7 +8507,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8517,7 +8517,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Analysis History",
@@ -8584,7 +8584,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8594,7 +8594,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8604,7 +8604,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8614,7 +8614,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Assumptions",
@@ -8665,7 +8665,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8675,7 +8675,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8685,7 +8685,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8695,7 +8695,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Register Assumption",
@@ -8762,7 +8762,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8772,7 +8772,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8782,7 +8782,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8792,7 +8792,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Boundaries",
@@ -8843,7 +8843,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8853,7 +8853,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8863,7 +8863,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8873,7 +8873,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Set Boundary",
@@ -8937,7 +8937,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -8947,7 +8947,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -8957,7 +8957,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -8967,7 +8967,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Export Boundary",
@@ -9034,7 +9034,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9044,7 +9044,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9054,7 +9054,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9064,7 +9064,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Climate",
@@ -9115,7 +9115,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9125,7 +9125,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9135,7 +9135,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9145,7 +9145,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Register Climate",
@@ -9188,7 +9188,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9198,7 +9198,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9208,7 +9208,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9218,7 +9218,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Assess Data",
@@ -9261,7 +9261,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9271,7 +9271,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9281,7 +9281,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9291,7 +9291,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Decision Support",
@@ -9358,7 +9358,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9368,7 +9368,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9378,7 +9378,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9388,7 +9388,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Observations",
@@ -9439,7 +9439,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9449,7 +9449,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9459,7 +9459,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9469,7 +9469,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Register Observation",
@@ -9526,7 +9526,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9536,7 +9536,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9546,7 +9546,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9556,7 +9556,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Report",
@@ -9609,7 +9609,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9619,7 +9619,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9629,7 +9629,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9639,7 +9639,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Compare",
@@ -9706,7 +9706,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9716,7 +9716,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9726,7 +9726,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9736,7 +9736,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "List Scenarios",
@@ -9787,7 +9787,7 @@
         }
        }
       },
-      "description": "Not Found"
+      "description": "No such record"
      },
      "409": {
       "content": {
@@ -9797,7 +9797,7 @@
         }
        }
       },
-      "description": "Conflict"
+      "description": "The records conflict, or the database is busy"
      },
      "413": {
       "content": {
@@ -9807,7 +9807,7 @@
         }
        }
       },
-      "description": "Request Entity Too Large"
+      "description": "The body is too large"
      },
      "422": {
       "content": {
@@ -9817,7 +9817,7 @@
         }
        }
       },
-      "description": "Unprocessable Entity"
+      "description": "A value is not valid"
      }
     },
     "summary": "Create Scenario",

@@ -150,7 +150,14 @@ def _add_error_handlers(app: FastAPI) -> None:
 
 def _routes(s: Services) -> APIRouter:
     errors: dict[int | str, dict[str, Any]] = {
-        code: {"model": schemas.ErrorResponse} for code in (404, 409, 413, 422)
+        code: {"model": schemas.ErrorResponse, "description": text}
+        # Stated here because the standard texts differ between Python versions.
+        for code, text in (
+            (404, "No such record"),
+            (409, "The records conflict, or the database is busy"),
+            (413, "The body is too large"),
+            (422, "A value is not valid"),
+        )
     }
     r = APIRouter(responses=errors)
 
@@ -159,7 +166,11 @@ def _routes(s: Services) -> APIRouter:
         """Tell that the process answers."""
         return schemas.Health(status="ok", version=__version__)
 
-    @r.get("/ready", tags=["system"], responses={503: {"model": schemas.Ready}})
+    @r.get(
+        "/ready",
+        tags=["system"],
+        responses={503: {"model": schemas.Ready, "description": "Not ready"}},
+    )
     def ready(response: Response) -> schemas.Ready:
         """Tell whether the database answers and has the newest schema."""
         state = is_ready(s.engine)
