@@ -131,6 +131,7 @@ class BoundaryView(View):
     evidence_ids: tuple[str, ...]
     verification: BoundaryVerification
     created_at: datetime
+    position_uncertainty: Uncertainty
 
 
 class EvidenceView(View):

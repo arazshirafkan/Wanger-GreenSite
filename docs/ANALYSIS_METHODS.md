@@ -38,13 +38,14 @@ Reports, findings, and comparisons use current results only. The history keeps t
 
 `GET /api/v1/analysis-methods` states every method's inputs, conditions, errors, units, and limits.
 
-## site-geometry 1.0
+## site-geometry 1.1
 
 - **Method:** geodesic area and perimeter from PROJ, on the ellipsoid of the boundary's own datum. Compactness is the Polsby-Popper ratio, 4πA/P². The centroid uses a local equal-area projection.
 - **Input:** a boundary with a known CRS.
 - **Output:** area (m²), perimeter including holes (m), extent and centroid (degrees), compactness (ratio).
 - **Checked against:** closed-form ellipsoid area and arc formulas at five latitudes (relative tolerance 1e-5 for area and 1e-6 for perimeter), and the known UTM scale factor (1e-7).
-- **Limits:** horizontal area only; not a legal area; input accuracy is not propagated.
+- **Uncertainty:** if the boundary states the standard uncertainty of its coordinates, area and perimeter carry it, to first order and with independent errors between vertices. Checked against Monte Carlo sampling. It is not used if it is too large for the shape.
+- **Limits:** horizontal area only; not a legal area. An error common to all vertices is not covered: a shift does not change the area, but a wrong scale does.
 
 ## boundary-orientation 1.0
 
@@ -86,11 +87,12 @@ Reports, findings, and comparisons use current results only. The history keeps t
 - **Uncertainty:** carried through if it is stated for the parameters; checked against Monte Carlo sampling.
 - **Limits:** gross floor area is not a statutory definition.
 
-## scenario-site-use 1.1
+## scenario-site-use 1.2
 
 - **Method:** footprint and gross floor area, each divided by site area.
 - **Input:** a boundary with a known CRS, and length, width, and floor count.
 - **Checked against:** a hand-calculated example.
+- **Uncertainty:** carried through if the block and the boundary both state it.
 - **Limits:** not a zoning check. A coverage below 1 does not show that the block fits inside the boundary.
 
 ## facade-sun-geometry 1.1

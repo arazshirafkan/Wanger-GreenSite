@@ -115,6 +115,16 @@ class SiteBoundary:
     evidence_ids: tuple[str, ...]
     verification: BoundaryVerification
     created_at: datetime
+    # Of each horizontal coordinate, with independent errors between vertices.
+    position_uncertainty: Uncertainty = UncertaintyNotStated()
+
+    def __post_init__(self) -> None:
+        if isinstance(self.position_uncertainty, UncertaintyInterval):
+            raise InvalidValueError(
+                "An interval cannot describe the uncertainty of all coordinates.",
+                hint="State a standard or expanded uncertainty in metres.",
+            )
+        require_convertible(Quantity(0, Unit.METRE), self.position_uncertainty)
 
 
 class EvidenceType(StrEnum):

@@ -8,7 +8,7 @@
 - **Invalid stored records** no longer stop a report. They are named, left out of calculations, and kept in exports.
 - **Result history:** every execution is kept and shown as current, stale, or superseded. Comparison and findings use current results only.
 - **Synthetic label:** also for scenarios, assumptions, and site locations, and in every output.
-- **Uncertainty** is propagated where inputs state it. Otherwise the result says why not.
+- **Uncertainty** is propagated where inputs state it, including the position uncertainty of a boundary. Otherwise the result says why not.
 - **Sunrise and sunset** near polar day and night are found reliably, each with its own error bound.
 - **Local time:** an instant can be given in local time. Skipped and repeated times are refused.
 - **Coordinates:** west-axis systems are refused. A less accurate WGS 84 export needs consent and is recorded.
@@ -62,7 +62,7 @@ uv run greensite demo --output reports/generated
 1. No independent expert has reviewed the methods. See [SCIENTIFIC_VALIDATION](../SCIENTIFIC_VALIDATION.md).
 2. No authentication, encryption, or rate limit. One user, one computer. See [SECURITY](../SECURITY.md).
 3. Classification is the statement of the user. A false claim of *measured* is not detected.
-4. A boundary has no coordinate uncertainty, so results that use the site area have none either.
+4. The position uncertainty of a boundary covers independent errors of its vertices, not a common error such as a wrong scale. Bearings, extent, and centroid do not carry it.
 5. Swapped coordinates that stay in range are found only if the site also has a stated location.
 6. Negative irradiance samples, common at night in real sensors, are refused.
 7. Boundaries across the 180° meridian or around a pole are refused.

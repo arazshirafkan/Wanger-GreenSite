@@ -167,6 +167,17 @@ class TransferService:
 def _agree(a: BoundaryVerification, b: BoundaryVerification) -> bool:
     if a.measures is None or b.measures is None:
         return a.measures is b.measures and a.status is b.status
+    if b.measures.sensitivity not in (None, a.measures.sensitivity):
+        # Small differences between library versions are allowed, as for the other measures.
+        mine, theirs = a.measures.sensitivity, b.measures.sensitivity
+        assert mine is not None and theirs is not None
+        pairs = (
+            (mine.area_factor.magnitude, theirs.area_factor.magnitude),
+            (mine.perimeter_factor, theirs.perimeter_factor),
+            (mine.shortest_edge.magnitude, theirs.shortest_edge.magnitude),
+        )
+        if not all(math.isclose(x, y, rel_tol=MEASURE_TOLERANCE) for x, y in pairs):
+            return False
     first = (a.measures.area.magnitude, a.measures.perimeter.magnitude, *_centre(a))
     second = (b.measures.area.magnitude, b.measures.perimeter.magnitude, *_centre(b))
     return all(

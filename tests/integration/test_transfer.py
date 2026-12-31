@@ -96,6 +96,9 @@ RESULT = (*SITE, "analysis_runs", 0, "executions", 0, "results", 0)
         set_path(*RESULT, "classification", value="modelled"),
         set_path(*RESULT, "inputs", 0, "classification", value="measured"),
         set_path(*BOUNDARY, "verification", "measures", "area", "magnitude", value=1.0),
+        set_path(
+            *BOUNDARY, "verification", "measures", "sensitivity", "perimeter_factor", value=0.0
+        ),
         set_path(*BOUNDARY, "geometry", "polygons", value=[]),
     ],
 )

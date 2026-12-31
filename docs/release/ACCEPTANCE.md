@@ -16,7 +16,7 @@
 | Superseded evidence not followed up | Met | `test_replaced_evidence_makes_results_stale` |
 | Day length wrong across a clock change | Met | `test_day_length_is_elapsed_time_across_a_clock_change` |
 | Sunrise errors above latitude 66° | Met, with a stated error | `validation/results/solar-*-events.json` |
-| Uncertainty not propagated | Met for massing, climate means and totals; stated as not propagated elsewhere | `test_uncertainty_reference.py` |
+| Uncertainty not propagated | Met for massing, site area, perimeter and coverage, climate means and totals; stated as not propagated elsewhere | `test_uncertainty_reference.py` |
 | Stated location without a source | Met | `test_synthetic_location_labels_its_results` |
 | Less accurate coordinate export impossible | Met, with consent | `test_less_accurate_operation_needs_consent` |
 | West-axis coordinate systems misread | Met: refused | `test_west_axis_crs_is_refused` |

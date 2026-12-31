@@ -11,6 +11,7 @@ from alembic.migration import MigrationContext
 from wanger_greensite.bootstrap import build_services
 from wanger_greensite.domain.analysis import Currency, RunStatus
 from wanger_greensite.domain.errors import ConflictError, NotFoundError
+from wanger_greensite.domain.quantities import UncertaintyNotPropagated
 from wanger_greensite.infrastructure.database import (
     SqlUnitOfWork,
     analysis_runs,
@@ -100,13 +101,16 @@ def test_database_of_version_0_1_0_is_upgraded(tmp_path: Path) -> None:
     assert page.invalid_records == () and report.complete
     assert project.version == site.version == 1
     states = {(h.method_id, h.scenario_id): h for h in report.analysis_history}
-    assert states[("site-geometry", None)].status is RunStatus.SUCCEEDED
-    assert states[("site-geometry", None)].currency is Currency.CURRENT
+    assert states[("boundary-orientation", None)].status is RunStatus.SUCCEEDED
+    assert states[("boundary-orientation", None)].currency is Currency.CURRENT
     # The method changed, so its old results are kept but no longer current.
+    assert states[("site-geometry", None)].currency is Currency.STALE
     assert states[("solar-day", None)].currency is Currency.STALE
     assert len({h.execution_id for h in report.analysis_history}) == len(report.analysis_history)
     services.sites.update(site.id, {"time_zone": "Europe/Berlin"}, 1)
-    services.analysis.run(site.id)
+    old_boundary = services.analysis.run(site.id, method_ids=["site-geometry"]).results[0]
+    # The stored boundary has no sensitivity, and states no uncertainty either.
+    assert isinstance(old_boundary.uncertainty, UncertaintyNotPropagated)
     services.engine.dispose()
 
 

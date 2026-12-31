@@ -167,6 +167,7 @@ def _boundary(r: SiteReport) -> list[str]:
         ("Geometry check", str(v.status)),
         ("Classification", str(b.classification)),
         ("Evidence", _ids(b.evidence_ids)),
+        ("Position uncertainty of each coordinate", _uncertainty(b.position_uncertainty)),
         ("Polygons, vertices", f"{len(b.geometry.polygons)}, {b.geometry.vertex_count}"),
     ]
     if v.measures:

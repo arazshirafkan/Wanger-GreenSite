@@ -38,8 +38,8 @@ CI runs them with PostgreSQL 16 on every supported Python version.
 
 ## Known gaps
 
-- No property-based or fuzz tests.
-- No load or large-project tests.
+- Random input tests use fixed seeds and a few hundred requests. There is no continuous fuzzing.
+- No load tests with many users.
 - No tests on Windows or macOS.
 - No comparison with surveyed boundaries.
 - No coverage threshold.

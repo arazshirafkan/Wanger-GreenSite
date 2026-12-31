@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
 from wanger_greensite.analysis.solar import MAX_ANGLE_ERROR_DEG, sun_day, sun_position
+from wanger_greensite.analysis.uncertainty import boundary_uncertainty
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     IndicatorValue,
@@ -37,7 +38,7 @@ MINUTES_PER_DAY = 1440
 class SiteGeometryEngine:
     method = AnalysisMethod(
         id="site-geometry",
-        version="1.0",
+        version="1.1",
         name="Site geometry",
         category="geometry",
         description=(
@@ -58,14 +59,15 @@ class SiteGeometryEngine:
         ),
         limitations=(
             "Horizontal area only; terrain slope is ignored.",
-            "Accuracy is limited by the supplied coordinates, whose uncertainty is not propagated.",
+            "Accuracy is limited by the supplied coordinates. A common error of all vertices, "
+            "such as a wrong scale, is not covered by the stated uncertainty.",
             "The result is not a cadastral or legal area.",
         ),
         applicability="Any verified two-dimensional boundary that does not cross 180 degrees.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note="Checked against closed-form, grid-square, and GeographicLib references.",
-        uncertainty_note="A boundary carries no coordinate uncertainty, so the uncertainty of its "
-        "measures is unknown.",
+        uncertainty_note="A stated position uncertainty is carried through to area and perimeter, "
+        "with independent errors between vertices. It is not carried through to the other results.",
         supported_geometry="Valid Polygon or MultiPolygon, with holes, of up to 10,000 vertices.",
         supported_crs="Geographic or projected EPSG or OGC CRSs on an Earth datum. Not west-axis "
         "CRSs.",
@@ -91,7 +93,13 @@ class SiteGeometryEngine:
             "centroid_latitude": Quantity(m.centroid.latitude, Unit.DEGREE),
             "compactness": Quantity(compactness, Unit.RATIO),
         }
-        return tuple(IndicatorOutput(k, v, (InputKind.BOUNDARY,)) for k, v in values.items())
+        assert inputs.boundary is not None
+        area, perimeter = boundary_uncertainty(inputs.boundary)
+        known = {"site_area": area, "site_perimeter": perimeter}
+        return tuple(
+            IndicatorOutput(k, v, (InputKind.BOUNDARY,), uncertainty=known.get(k))
+            for k, v in values.items()
+        )
 
 
 class BoundaryOrientationEngine:
@@ -119,8 +127,8 @@ class BoundaryOrientationEngine:
         applicability="Bearings are relative to true north at the site centre.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note="Checked against rectangles constructed at known geodesic bearings.",
-        uncertainty_note="A boundary carries no coordinate uncertainty, so the uncertainty of its "
-        "bearings is unknown.",
+        uncertainty_note="A position uncertainty of the boundary is not carried through to "
+        "bearings.",
         supported_geometry="Valid Polygon or MultiPolygon, with holes, of up to 10,000 vertices.",
         supported_crs="Geographic or projected EPSG or OGC CRSs on an Earth datum. Not west-axis "
         "CRSs.",

@@ -115,6 +115,10 @@ class BoundaryInput(RequestModel):
 class BoundaryCreate(BoundaryInput):
     classification: Classification = Classification.UNKNOWN
     evidence_ids: tuple[str, ...] = Field((), max_length=100)
+    position_uncertainty: Uncertainty = Field(
+        UncertaintyNotStated(),
+        description="Of each horizontal coordinate, with independent errors between vertices.",
+    )
 
 
 def read_boundary(

@@ -30,6 +30,7 @@ from wanger_greensite.domain.geometry import (
     TransformedBoundary,
 )
 from wanger_greensite.domain.quality import Classification, ReviewStatus
+from wanger_greensite.domain.quantities import Uncertainty, UncertaintyNotStated
 from wanger_greensite.ports.geospatial import GeospatialProcessor
 from wanger_greensite.ports.persistence import UnitOfWork
 
@@ -37,6 +38,8 @@ WGS84 = CoordinateReference("OGC", "CRS84")
 
 # Keyword arguments below are passed to entity constructors, which validate them.
 type Fields = Mapping[str, Any]
+
+NOT_STATED = UncertaintyNotStated()
 
 
 def require_source(
@@ -193,6 +196,7 @@ class SiteService:
         crs: CoordinateReference | None,
         classification: Classification,
         evidence_ids: tuple[str, ...],
+        position_uncertainty: Uncertainty = NOT_STATED,
     ) -> SiteBoundary:
         """Verify the geometry and store it as a new revision."""
         require_source(classification, evidence_ids, "boundary")
@@ -211,6 +215,7 @@ class SiteService:
                 evidence_ids=evidence,
                 verification=self.geospatial.verify(geometry, crs, site.location),
                 created_at=self.context.clock(),
+                position_uncertainty=position_uncertainty,
             )
             uow.boundaries.add(boundary)
             uow.commit()

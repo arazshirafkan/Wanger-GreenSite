@@ -26,7 +26,7 @@ Project policy requires explicit classification, units, unknowns, and uncertaint
 ## Consequences
 
 - A synthetic value cannot also say which real classification it stands in for.
-- Propagation covers massing, climate means and totals. Boundaries have no coordinate uncertainty, so site area has none either.
+- Propagation covers massing, climate means and totals, and site area, perimeter, and coverage. Errors of boundary vertices are treated as independent.
 - Pint is not needed. Reconsider it when methods need compound-unit algebra.
 
 ## Revisit when

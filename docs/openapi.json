@@ -771,6 +771,13 @@
       "additionalProperties": true,
       "title": "Geojson",
       "type": "object"
+     },
+     "position_uncertainty": {
+      "$ref": "#/components/schemas/Uncertainty",
+      "default": {
+       "kind": "not_stated"
+      },
+      "description": "Of each horizontal coordinate, with independent errors between vertices."
      }
     },
     "required": [
@@ -870,6 +877,16 @@
      },
      "perimeter": {
       "$ref": "#/components/schemas/Quantity"
+     },
+     "sensitivity": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionSensitivity"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "south": {
       "title": "South",
@@ -980,6 +997,9 @@
       "title": "Id",
       "type": "string"
      },
+     "position_uncertainty": {
+      "$ref": "#/components/schemas/Uncertainty"
+     },
      "revision": {
       "title": "Revision",
       "type": "integer"
@@ -1001,7 +1021,8 @@
      "classification",
      "evidence_ids",
      "verification",
-     "created_at"
+     "created_at",
+     "position_uncertainty"
     ],
     "title": "BoundaryView",
     "type": "object"
@@ -4495,6 +4516,28 @@
     ],
     "type": "array"
    },
+   "PositionSensitivity": {
+    "description": "How independent errors of the vertex coordinates change the measures.\n\nMultiply a factor by the standard uncertainty of each coordinate, in metres.",
+    "properties": {
+     "area_factor": {
+      "$ref": "#/components/schemas/Quantity"
+     },
+     "perimeter_factor": {
+      "title": "Perimeter Factor",
+      "type": "number"
+     },
+     "shortest_edge": {
+      "$ref": "#/components/schemas/Quantity"
+     }
+    },
+    "required": [
+     "area_factor",
+     "perimeter_factor",
+     "shortest_edge"
+    ],
+    "title": "PositionSensitivity",
+    "type": "object"
+   },
    "Project": {
     "properties": {
      "country": {
@@ -5768,6 +5811,12 @@
      "id": {
       "title": "Id",
       "type": "string"
+     },
+     "position_uncertainty": {
+      "$ref": "#/components/schemas/Uncertainty",
+      "default": {
+       "kind": "not_stated"
+      }
      },
      "revision": {
       "title": "Revision",

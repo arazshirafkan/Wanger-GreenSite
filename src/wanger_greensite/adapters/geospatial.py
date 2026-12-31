@@ -21,6 +21,7 @@ from wanger_greensite.domain.geometry import (
     GeographicPoint,
     PolygonRings,
     Position,
+    PositionSensitivity,
     SoftwareVersion,
     Transformation,
     TransformedBoundary,
@@ -296,6 +297,33 @@ def _measure(geographic: BoundaryGeometry, geod: Geod) -> BoundaryMeasures:
         long_axis_bearing=bearing,
         elongation=elongation,
         facing_lengths=_facing_lengths(local.polygons),
+        sensitivity=_sensitivity(local),
+    )
+
+
+def _sensitivity(local: BoundaryGeometry) -> PositionSensitivity:
+    """Combine the derivatives of area and perimeter for every vertex coordinate."""
+    area = perimeter = 0.0
+    shortest = math.inf
+    for ring in (ring for rings in local.polygons for ring in rings):
+        # A repeated position is one physical point.
+        points = [p for p, following in zip(ring, ring[1:], strict=False) if p != following]
+        for index, (x, y) in enumerate(points):
+            before, after = points[index - 1], points[(index + 1) % len(points)]
+            area += math.dist(before, after) ** 2 / 4
+            back, ahead = math.dist(before, (x, y)), math.dist(after, (x, y))
+            perimeter += (
+                math.hypot(
+                    (x - before[0]) / back + (x - after[0]) / ahead,
+                    (y - before[1]) / back + (y - after[1]) / ahead,
+                )
+                ** 2
+            )
+            shortest = min(shortest, ahead)
+    return PositionSensitivity(
+        Quantity(math.sqrt(area), Unit.METRE),
+        math.sqrt(perimeter),
+        Quantity(shortest, Unit.METRE),
     )
 
 

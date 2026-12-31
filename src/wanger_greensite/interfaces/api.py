@@ -266,7 +266,14 @@ def _routes(s: Services) -> APIRouter:
     def set_boundary(site_id: Id, body: schemas.BoundaryCreate) -> views.BoundaryView:
         geometry, crs = schemas.read_boundary(body)
         return views.BoundaryView.of(
-            s.sites.set_boundary(site_id, geometry, crs, body.classification, body.evidence_ids)
+            s.sites.set_boundary(
+                site_id,
+                geometry,
+                crs,
+                body.classification,
+                body.evidence_ids,
+                body.position_uncertainty,
+            )
         )
 
     @r.get("/sites/{site_id}/boundaries", tags=["boundaries"])

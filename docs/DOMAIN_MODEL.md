@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `Project` | none | Editable, with versions | Name required; country is ISO 3166-1; no country-specific rules |
 | `Site` | Project | Editable, with versions | Time zone is an IANA name; the stated location has its own classification and evidence |
-| `SiteBoundary` | Site | New revision each time | Stored as supplied, with CRS, classification, evidence, and verification |
+| `SiteBoundary` | Site | New revision each time | Stored as supplied, with CRS, position uncertainty, classification, evidence, and verification |
 | `Evidence` | Project | Immutable; may supersede another | Times need an offset; unknown fields stay unknown; synthetic marker is mandatory |
 | `Observation` | Site | Immutable | Cannot be assumed; measured or observed needs evidence, method, and time |
 | `Assumption` | Site | Only its review changes | Reason and origin required; acceptance does not make it a fact |
@@ -46,5 +46,4 @@ The site boundary and time zone are the required items; the rest are optional. T
 ## Not implemented
 
 - Editing or deleting single evidence records, observations, or scenarios.
-- Coordinate uncertainty of boundaries.
 - Heights in boundaries, or boundaries across the 180° meridian.

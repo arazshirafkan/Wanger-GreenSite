@@ -227,9 +227,16 @@ def _import_boundary(s: Any, o: Options) -> object:
         "classification": o.classification,
         "evidence_ids": o.evidence,
     }
+    if o.position_uncertainty is not None:
+        width = {"magnitude": o.position_uncertainty, "unit": "m"}
+        values["position_uncertainty"] = {"kind": "standard", "value": width}
     body = BoundaryCreate.model_validate(values)
     boundary = s.sites.set_boundary(
-        o.site_id, *read_boundary(body), body.classification, body.evidence_ids
+        o.site_id,
+        *read_boundary(body),
+        body.classification,
+        body.evidence_ids,
+        body.position_uncertainty,
     )
     return _brief([boundary], "id", "revision", "crs", "classification", "verification")[0]
 
@@ -428,6 +435,12 @@ def _parser() -> argparse.ArgumentParser:
     load = add(boundary, "import", "import a GeoJSON boundary", _import_boundary, "site_id")
     load.add_argument("file", type=Path)
     load.add_argument("--crs", help="for example EPSG:4326; stored as unknown if left out")
+    load.add_argument(
+        "--position-uncertainty",
+        type=float,
+        metavar="METRES",
+        help="standard uncertainty of each coordinate, if the source states it",
+    )
     sourced(load)
     save = add(boundary, "export", "write GeoJSON in WGS 84", _export_boundary, "site_id")
     save.add_argument(

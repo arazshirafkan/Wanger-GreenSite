@@ -1,6 +1,7 @@
 """The documented command line workflow, with the files in examples/."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,17 @@ def test_documented_workflow(cli: Cli, tmp_path: Path) -> None:
     site = cli.record("site", "add", project, "Synthetic", "--time-zone", "Europe/Berlin")["id"]
     label = ("--classification", "synthetic", "--evidence", evidence)
     boundary = EXAMPLES / "boundary.geojson"
-    stored = cli.record("boundary", "import", site, boundary, "--crs", "EPSG:4326", *label)
+    stored = cli.record(
+        "boundary",
+        "import",
+        site,
+        boundary,
+        "--crs",
+        "EPSG:4326",
+        *label,
+        "--position-uncertainty",
+        "0.1",
+    )
     assert stored["verification"]["status"] == "verified"
     scenarios = []
     for name, length in (("Short", "20m"), ("Long", "0.03km")):
@@ -64,7 +75,10 @@ def test_documented_workflow(cli: Cli, tmp_path: Path) -> None:
 
     report = tmp_path / "out" / "report.md"
     cli("report", site, "--output", report)
-    assert "SYNTHETIC DATA" in report.read_text(encoding="utf-8")
+    text = report.read_text(encoding="utf-8")
+    assert "SYNTHETIC DATA" in text
+    assert "standard 0.1 m" in text
+    assert re.search(r"site_area \| [\d,]+ m2 \| standard", text)
     assert "already exists" in cli("report", site, "--output", report, status=1)
     cli("report", site, "--output", report, "--format", "json", "--force")
     assert json.loads(report.read_text(encoding="utf-8"))["contains_synthetic_data"]

@@ -45,4 +45,6 @@ uv run greensite report SITE_ID --output reports/generated/example.md
 uv run greensite project export PROJECT_ID --output reports/generated/example.json
 ```
 
+`boundary import --position-uncertainty 0.1` states the standard uncertainty of each coordinate in metres. Use it only if the source gives one.
+
 `--instant` without a UTC offset is local time at the site. A time that a clock change skipped or repeated is refused.

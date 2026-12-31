@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from tests.conftest import UTM32, rectangle
+from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
 from wanger_greensite.analysis.uncertainty import propagate
 from wanger_greensite.bootstrap import Services
 from wanger_greensite.domain.entities import (
@@ -18,6 +20,7 @@ from wanger_greensite.domain.entities import (
 )
 from wanger_greensite.domain.entities import ScenarioParameterName as P
 from wanger_greensite.domain.errors import DomainError
+from wanger_greensite.domain.geometry import BoundaryGeometry
 from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import (
     ExpandedUncertainty,
@@ -221,3 +224,107 @@ def test_unusable_series_uncertainty_is_refused(
     }
     with pytest.raises(DomainError):
         services.sites.register_climate_series(site.id, fields)
+
+
+OUTLINE = ((0, 0), (90, 5), (110, 60), (50, 40), (10, 75))
+COURTYARD = ((30, 10), (35, 25), (60, 20))
+
+
+def site_shape(shift: Any = lambda: 0.0) -> BoundaryGeometry:
+    """A concave site with a hole, on a UTM grid. ``shift`` moves each coordinate."""
+    rings = []
+    for points in (OUTLINE, COURTYARD):
+        ring = [(500_000 + x + shift(), 5_600_000 + y + shift()) for x, y in points]
+        rings.append((*ring, ring[0]))
+    return BoundaryGeometry((tuple(rings),))
+
+
+def add_boundary(services: Services, site: Site, uncertainty: Uncertainty) -> None:
+    services.sites.set_boundary(
+        site.id, site_shape(), UTM32, Classification.UNKNOWN, (), uncertainty
+    )
+
+
+def test_area_and_perimeter_of_a_square_by_hand(services: Services, site: Site) -> None:
+    square = rectangle(500_000, 5_600_000, 100, 100)
+    services.sites.set_boundary(site.id, square, UTM32, Classification.UNKNOWN, (), standard(0.1))
+    run = services.analysis.run(site.id, method_ids=["site-geometry"])
+    results: dict[str, Any] = {r.indicator: r.uncertainty for r in run.results}
+    # Each corner: diagonal 100 * sqrt(2), so u(A) = u * sqrt(4 * 20000 / 4) = 14.142 m2.
+    # Each corner moves the perimeter by sqrt(2) per metre, so u(P) = u * sqrt(4 * 2).
+    # The UTM scale at the central meridian is 0.9996, which changes the area by 0.08 %.
+    assert results["site_area"].value.magnitude == pytest.approx(14.142, rel=1e-3)
+    assert results["site_perimeter"].value.magnitude == pytest.approx(0.28284, rel=1e-3)
+    assert isinstance(results["compactness"], UncertaintyNotPropagated)
+
+
+def test_site_area_and_use_against_monte_carlo(services: Services, site: Site) -> None:
+    u, plan = 0.15, {P.BUILDING_LENGTH: (30.0, 0.4), P.BUILDING_WIDTH: (12.0, 0.2)}
+    add_boundary(services, site, standard(u))
+    parameters = [
+        ScenarioParameter(n, Quantity(v, M), "synthetic", standard(s)) for n, (v, s) in plan.items()
+    ]
+    parameters.append(ScenarioParameter(P.FLOOR_COUNT, Quantity(3, Unit.COUNT), "synthetic"))
+    scenario = services.sites.create_scenario(
+        site.id, {"name": "Synthetic", "parameters": tuple(parameters)}
+    )
+    runs = (
+        services.analysis.run(site.id, method_ids=["site-geometry"]),
+        services.analysis.run(site.id, scenario_id=scenario.id, method_ids=["scenario-site-use"]),
+    )
+    results: dict[str, Any] = {r.indicator: r.uncertainty for run in runs for r in run.results}
+    rng = random.Random(4)
+    geospatial = PyprojGeospatialProcessor()
+    samples: dict[str, list[float]] = {
+        n: [] for n in ("site_area", "site_perimeter", "site_coverage", "floor_area_ratio")
+    }
+    for _ in range(3000):
+        moved = geospatial.verify(site_shape(lambda: rng.gauss(0, u)), UTM32).measures
+        assert moved is not None
+        area = moved.area.magnitude
+        footprint = math.prod(rng.gauss(v, s) for v, s in plan.values())
+        samples["site_area"].append(area)
+        samples["site_perimeter"].append(moved.perimeter.magnitude)
+        samples["site_coverage"].append(footprint / area)
+        samples["floor_area_ratio"].append(3 * footprint / area)
+    for name, values in samples.items():
+        # 3,000 samples give the standard deviation to about 1.3 % (1 sigma).
+        assert results[name].value.magnitude == pytest.approx(stdev(values), rel=0.06), name
+
+
+@pytest.mark.parametrize(
+    ("uncertainty", "area", "perimeter"),
+    [
+        (UncertaintyNotStated(), "states no position", "states no position"),
+        (standard(5), None, "shortest side"),
+        (standard(40), "too large for this shape", "shortest side"),
+        (ExpandedUncertainty(Quantity(20, Unit.CENTIMETRE), 2), None, None),
+    ],
+)
+def test_position_uncertainty_is_only_used_where_it_can_be(
+    services: Services,
+    site: Site,
+    uncertainty: Uncertainty,
+    area: str | None,
+    perimeter: str | None,
+) -> None:
+    add_boundary(services, site, uncertainty)
+    run = services.analysis.run(site.id, method_ids=["site-geometry"])
+    results = {r.indicator: r.uncertainty for r in run.results}
+    for name, reason in (("site_area", area), ("site_perimeter", perimeter)):
+        actual = results[name]
+        if reason is None:
+            assert isinstance(actual, StandardUncertainty)
+        else:
+            assert isinstance(actual, UncertaintyNotPropagated) and reason in actual.reason
+
+
+@pytest.mark.parametrize(
+    "uncertainty", [interval(0, 1), StandardUncertainty(Quantity(1, Unit.DEGREE))]
+)
+def test_unusable_position_uncertainty_is_refused(
+    services: Services, site: Site, uncertainty: Uncertainty
+) -> None:
+    with pytest.raises(DomainError):
+        add_boundary(services, site, uncertainty)
+    assert services.sites.list_boundaries(site.id, limit=1, offset=0).total == 0

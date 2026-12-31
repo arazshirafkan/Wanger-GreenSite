@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
 from wanger_greensite.analysis.solar import sun_position
-from wanger_greensite.analysis.uncertainty import Input, propagate
+from wanger_greensite.analysis.uncertainty import Input, boundary_uncertainty, propagate
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     IndicatorValue,
@@ -16,7 +16,13 @@ from wanger_greensite.domain.analysis import (
 )
 from wanger_greensite.domain.entities import ScenarioParameterName as Name
 from wanger_greensite.domain.quality import FlagCode, QualityFlag
-from wanger_greensite.domain.quantities import Quantity, Unit, Unknown, UnknownReason
+from wanger_greensite.domain.quantities import (
+    Quantity,
+    StandardUncertainty,
+    Unit,
+    Unknown,
+    UnknownReason,
+)
 
 
 def _parameter(inputs: AnalysisInputs, name: Name, unit: Unit) -> float:
@@ -119,7 +125,7 @@ class ScenarioMassingEngine:
 class ScenarioSiteUseEngine:
     method = AnalysisMethod(
         id="scenario-site-use",
-        version="1.1",
+        version="1.2",
         name="Site coverage and floor area ratio",
         category="massing",
         description="Footprint, and gross floor area, each divided by the site area.",
@@ -141,8 +147,8 @@ class ScenarioSiteUseEngine:
         applicability="Early massing alternatives only.",
         validation_status=ValidationStatus.DEFINITION,
         validation_note="Arithmetic checked against a hand-calculated example.",
-        uncertainty_note="A boundary carries no coordinate uncertainty, so the uncertainty of the "
-        "site area is unknown.",
+        uncertainty_note="Stated uncertainties of the block and of the boundary position are "
+        "carried through.",
         supported_geometry="Any verified boundary.",
         supported_crs="Any CRS supported for boundaries.",
         preconditions=("The boundary is verified and every parameter is greater than zero.",),
@@ -151,7 +157,8 @@ class ScenarioSiteUseEngine:
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
         assert inputs.measures is not None
-        site_area = inputs.measures.area.magnitude
+        site = inputs.measures.area
+        site_area = site.magnitude
         footprint = _parameter(inputs, Name.BUILDING_LENGTH, Unit.METRE) * _parameter(
             inputs, Name.BUILDING_WIDTH, Unit.METRE
         )
@@ -161,18 +168,26 @@ class ScenarioSiteUseEngine:
             if footprint > site_area
             else ()
         )
-        uses = (InputKind.BOUNDARY, InputKind.SCENARIO)
-        return (
-            IndicatorOutput(
-                "site_coverage", Quantity(footprint / site_area, Unit.RATIO), uses, flags
-            ),
-            IndicatorOutput(
-                "floor_area_ratio",
-                Quantity(footprint * floors / site_area, Unit.RATIO),
-                uses,
+        assert inputs.boundary is not None
+        area_uncertainty, _ = boundary_uncertainty(inputs.boundary)
+
+        def ratio(indicator: str, storeys: float) -> IndicatorOutput:
+            uncertainty = area_uncertainty
+            if isinstance(area_uncertainty, StandardUncertainty):
+                plan = _uncertain_inputs(inputs, (Name.BUILDING_LENGTH, Name.BUILDING_WIDTH))
+                area: Input = ("site_area", site, area_uncertainty)
+                uncertainty = propagate(
+                    lambda x, y, a: x * y * storeys / a, [*plan, area], Unit.RATIO
+                )
+            return IndicatorOutput(
+                indicator,
+                Quantity(footprint * storeys / site_area, Unit.RATIO),
+                (InputKind.BOUNDARY, InputKind.SCENARIO),
                 flags,
-            ),
-        )
+                uncertainty=uncertainty,
+            )
+
+        return ratio("site_coverage", 1), ratio("floor_area_ratio", floors)
 
 
 class FacadeSunEngine:

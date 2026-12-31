@@ -110,6 +110,18 @@ class SoftwareVersion:
 
 
 @dataclass(frozen=True, slots=True)
+class PositionSensitivity:
+    """How independent errors of the vertex coordinates change the measures.
+
+    Multiply a factor by the standard uncertainty of each coordinate, in metres.
+    """
+
+    area_factor: Quantity
+    perimeter_factor: float
+    shortest_edge: Quantity
+
+
+@dataclass(frozen=True, slots=True)
 class BoundaryMeasures:
     """Geodesic measures on the ellipsoid of the boundary's own datum."""
 
@@ -126,6 +138,8 @@ class BoundaryMeasures:
     elongation: float
     # Exterior boundary length whose outward normal faces N, E, S, W.
     facing_lengths: tuple[float, float, float, float]
+    # None in records of earlier versions.
+    sensitivity: PositionSensitivity | None = None
 
 
 @dataclass(frozen=True, slots=True)

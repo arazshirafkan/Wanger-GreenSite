@@ -78,7 +78,7 @@ Shapes across the 180° meridian are refused. The tests also use closed-form ell
 
 ## Uncertainty propagation
 
-Reference: Monte Carlo sampling with fixed seeds, in `tests/reference/test_uncertainty_reference.py`. For all six massing results, the propagated standard uncertainty is within 2 % of 40,000 samples. Interval results contain all of 20,000 samples and are at most 11 % wider than their range.
+Reference: Monte Carlo sampling with fixed seeds, in `tests/reference/test_uncertainty_reference.py`. For all six massing results, the propagated standard uncertainty is within 2 % of 40,000 samples. Site area, perimeter, coverage, and floor area ratio agree within 6 % with 3,000 randomly moved boundaries of one concave site with a hole. Interval results contain all of 20,000 samples and are at most 11 % wider than their range.
 
 ## Not validated
 
