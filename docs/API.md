@@ -36,7 +36,7 @@ Paths start with `/api/v1`. A change that breaks clients needs a new path versio
 | POST | `/sites/{site_id}/scenario-comparisons` | Compare the current results of scenarios |
 | GET | `/sites/{site_id}/data-assessment` | Present, weak, missing, and invalid inputs |
 | GET | `/sites/{site_id}/decision-support` | Findings with their basis |
-| GET | `/sites/{site_id}/report` | Report as JSON, or text with `format=markdown` |
+| GET | `/sites/{site_id}/report` | Report as JSON, or text with `format=markdown`, in English or with `language=fa` in Persian |
 
 ## Lists
 

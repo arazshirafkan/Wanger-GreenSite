@@ -481,3 +481,15 @@ def test_sun_paths(client: TestClient, project_id: str) -> None:
     answer = client.get(f"/api/v1/sites/{empty}/sun-paths", params={"year": 2026})
     assert answer.status_code == 422
     assert answer.json()["error"]["code"] == "missing_location"
+
+
+def test_report_language(client: TestClient, site_id: str) -> None:
+    def text(language: str, status: int = 200) -> str:
+        query = {"format": "markdown", "language": language}
+        answer = client.get(f"/api/v1/sites/{site_id}/report", params=query)
+        assert answer.status_code == status
+        return answer.text
+
+    assert "# Site feasibility report" in text("en")
+    assert "# گزارش امکان‌سنجی زمین" in text("fa")
+    text("de", 422)

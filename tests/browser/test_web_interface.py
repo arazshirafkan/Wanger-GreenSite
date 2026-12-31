@@ -11,6 +11,7 @@ import socket
 import threading
 import time
 from collections.abc import Iterator
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +19,12 @@ import pytest
 import uvicorn
 
 from tests.unit.test_climate_files import epw
+from tests.unit.test_translation import catalogue
 from wanger_greensite.bootstrap import Services, build_services
 from wanger_greensite.infrastructure.settings import Settings
 from wanger_greensite.interfaces.api import create_app
 from wanger_greensite.interfaces.demo import create_demo
+from wanger_greensite.reporting import persian
 
 playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
@@ -439,14 +442,29 @@ def test_persian_pages_read_from_right_to_left(
             assert page.get_by_role("alert").count() == 0
             if pictures:
                 page.screenshot(path=f"{pictures}/fa-{width}-{number}.png", full_page=True)
-    # The report is English, so it keeps its own direction.
-    expect(page.locator(".report")).to_have_css("direction", "ltr")
+    expect(page.locator(".report")).to_have_css("direction", "rtl")
+    expect(page.locator(".report")).to_contain_text("گزارش امکان‌سنجی زمین")
+    # The browser and the report writer translate every text of the server alike.
+    texts = [re.sub(r"\{(\d)\}", r"value \1", text) for text in catalogue()["texts"]]
+    texts += [f"{first} {second}" for first, second in pairwise(texts)] + ["site_area: Unknown."]
+    in_browser = page.evaluate(
+        """async (texts) => {
+            const { server } = await import("/app/language.js");
+            return texts.map(server);
+        }""",
+        texts,
+    )
+    assert in_browser == [persian.translate(text) for text in texts]
     # A form still sends the codes that the server expects.
     page.goto("/app/")
     form = page.locator("details").filter(has_text="پروژهٔ جدید").last
     if form.get_attribute("open") is None:
         form.locator("summary").click()
     form.get_by_label("نام", exact=True).fill("زمین نمونه")
+    form.get_by_label("کشور").fill("Iran")
+    form.get_by_role("button", name="ایجاد پروژه").click()
+    expect(page.get_by_role("alert")).to_contain_text("کشور باید یک کد دوحرفی")
+    form.get_by_label("کشور").fill("IR")
     form.get_by_role("button", name="ایجاد پروژه").click()
     expect(page.get_by_role("heading", level=1, name="زمین نمونه")).to_be_visible()
     page.get_by_role("button", name="English").click()

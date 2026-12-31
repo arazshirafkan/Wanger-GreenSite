@@ -74,12 +74,13 @@ li {
 [dir="rtl"] :is(a, span, strong, div.small) {
   unicode-bidi: plaintext;
 }
+/* A line of the report starts in its language and can go on with a Latin name. */
+[dir="rtl"] .report :is(h2, h3, h4, p, li, td, th, blockquote) {
+  unicode-bidi: normal;
+}
 /* The help is always in the language of the page, even if it starts with a Latin word. */
 [dir="rtl"] span.help {
   unicode-bidi: normal;
-}
-[dir="rtl"] .report :is(h1, h2, h3, h4, p, th, td, li) {
-  text-align: left;
 }
 /* Letters of Persian words are joined, so they cannot be moved closer. */
 [dir="rtl"] h1 {

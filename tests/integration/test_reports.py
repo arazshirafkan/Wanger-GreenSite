@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -89,3 +90,36 @@ def test_migrate_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("GREENSITE_DATABASE_URL", f"sqlite:///{tmp_path}/a.db")
     assert main(["migrate"]) == 0
     assert (tmp_path / "a.db").exists()
+
+
+def test_persian_report_has_the_same_structure_and_values(services: Services) -> None:
+    report = services.reports.site_report(create_demo(services))
+    english, persian = render_markdown(report), render_markdown(report, "fa")
+    # The language of one report does not stay for the next.
+    assert render_markdown(report) == english
+    persian = re.sub("[\u2066-\u2069]", "", persian)
+    first, second = english.split("\n"), persian.split("\n")
+    assert len(first) == len(second)
+    for before, after in zip(first, second, strict=True):
+        marks = r"(?:#+ |- |> |\| )?"
+        assert re.match(marks, before)[0] == re.match(marks, after)[0]  # type: ignore[index]
+        assert before.count("|") == after.count("|")
+        # Records and values of each line are the same.
+        assert re.findall(r"`[^`]+`", before) == re.findall(r"`[^`]+`", after)
+        if before.startswith("|"):
+            numbers = r"(?<![\w.-])-?\d[\d,.]*\d(?![\w.-])"
+            assert sorted(re.findall(numbers, before)) == sorted(re.findall(numbers, after))
+    assert "دادهٔ ساختگی." in persian
+    # The only English sentences left are those that a person wrote.
+    written = ("Synthetic", "Slab", "Compact", "Chosen", "No terrain data", "The site is level")
+    for sentence in re.findall(r"[A-Z][a-z]+(?: [a-z,]+){2,}", persian):
+        assert sentence.startswith(written), sentence
+
+
+def test_persian_report_does_not_translate_or_trust_user_text(
+    services: Services, site: Site
+) -> None:
+    version = services.sites.get(site.id).version
+    services.sites.update(site.id, {"location_description": "survey | <b>x</b>"}, version)
+    text = render_markdown(services.reports.site_report(site.id), "fa")
+    assert r"survey \| &lt;b>x&lt;/b>" in text

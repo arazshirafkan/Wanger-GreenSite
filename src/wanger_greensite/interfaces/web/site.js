@@ -1,7 +1,7 @@
 // One site: its boundary, data, scenarios, analyses, findings, and report.
 
 import { all, choices, get, getText, patch, post } from "./api.js";
-import { known, listed, rtl, t } from "./language.js";
+import { known, language, listed, server, t } from "./language.js";
 import { boundaryInput, readSamples } from "./boundary.js";
 import { button, degrees, download, facts, fileName, h, invalidBanner, moment, notify, number, problem, quantity,
   shown, syntheticBanner, table, tag, uncertainty, unit, words } from "./dom.js";
@@ -95,7 +95,7 @@ async function overview(c) {
               : itemName(item.name)),
             tag(item.required || item.state !== "missing" ? item.state : "optional",
               item.state === "missing" && !item.required ? t("Missing, optional") : words(item.state))),
-          h("span", { class: "soft small" }, known(item.explanation))))))),
+          h("span", { class: "soft small" }, server(item.explanation))))))),
     editor,
   ];
 }
@@ -122,7 +122,7 @@ async function siteForm(c) {
 // Boundary
 
 const flags = (list) => list.length
-  ? h("ul", { class: "small" }, list.map((f) => h("li", {}, h("strong", {}, `${words(f.code)}: `), f.explanation)))
+  ? h("ul", { class: "small" }, list.map((f) => h("li", {}, h("strong", {}, `${words(f.code)}: `), server(f.explanation))))
   : null;
 
 function verification(v) {
@@ -486,7 +486,7 @@ function compared(answer, names) {
   const heads = answer.scenarios.map((x) => names.get(x.scenario_id) ?? x.scenario_name);
   return [
     answer.contains_synthetic_data ? syntheticBanner(t("This comparison uses invented values. Do not use it.")) : null,
-    answer.notes.length ? h("ul", {}, answer.notes.map((n) => h("li", {}, n))) : null,
+    answer.notes.length ? h("ul", {}, answer.notes.map((n) => h("li", {}, server(n)))) : null,
     answer.scores.length ? table([t("Scenario"), t("Score, 0 to 1"), t("Parts")], answer.scores.map((x) =>
       [names.get(x.scenario_id), x.total === null
         ? t`No score. Missing: ${listed(x.missing_criteria.map(words))}` : number(x.total),
@@ -499,13 +499,13 @@ function compared(answer, names) {
     table([t("Result"), ...heads, t("Comparable")], answer.rows.map((row) => [
       [words(row.indicator), row.subject ? h("div", { class: "soft small" }, words(row.subject)) : null],
       ...row.cells.map((cell) => [
-        cell.value === null ? h("span", { class: "soft" }, cell.note ?? t("No result")) : shown(cell.value),
+        cell.value === null ? h("span", { class: "soft" }, server(cell.note) ?? t("No result")) : shown(cell.value),
         cell.difference_from_baseline ? h("div", { class: "soft small" },
           t`Difference ${quantity(cell.difference_from_baseline, true)}`) : null,
         cell.uncertainty?.kind === "standard"
           ? h("div", { class: "soft small" }, t`Uncertainty ${quantity(cell.uncertainty.value)} (standard)`) : null]),
       [tag(row.comparability), row.comparability === "comparable" ? null
-        : h("div", { class: "soft small" }, row.explanation)],
+        : h("div", { class: "soft small" }, server(row.explanation))],
     ]), t("Comparison of scenarios")),
   ];
 }
@@ -548,9 +548,9 @@ async function analysis(c) {
           moment(x.executed_at)), h("span", {}, names.get(x.scenario_id) ?? t("Site only")))))) : null,
     await sunSection(c),
     section(t("About the methods"), h("div", { class: "stack" }, methods.map((m) => h("div", { class: "tight" },
-      h("h3", {}, `${known(m.name)} ${m.version}`), h("p", {}, m.description),
-      facts([[t("Needs"), listed(m.required_inputs.map(words))], [t("Applies to"), m.applicability],
-        [t("Checked"), `${words(m.validation_status)}. ${m.validation_note}`]]))))),
+      h("h3", {}, `${known(m.name)} ${m.version}`), h("p", {}, server(m.description)),
+      facts([[t("Needs"), listed(m.required_inputs.map(words))], [t("Applies to"), server(m.applicability)],
+        [t("Checked"), `${words(m.validation_status)}. ${server(m.validation_note)}`]]))))),
   ];
 }
 
@@ -603,8 +603,8 @@ function execution(c, e, titles, state) {
   return h("div", { class: "tight" },
     h("div", { class: "head" }, h("h3", {}, titles.get(e.method_id) ?? words(e.method_id)),
       h("div", { class: "row" }, tag(e.status), state && e.results.length ? tag(state.currency) : null)),
-    state?.reasons.length ? h("p", { class: "soft small" }, state.reasons.join(" ")) : null,
-    e.blockers.length ? h("ul", {}, e.blockers.map((b) => h("li", {}, b.explanation))) : null,
+    state?.reasons.length ? h("p", { class: "soft small" }, server(state.reasons.join(" "))) : null,
+    e.blockers.length ? h("ul", {}, e.blockers.map((b) => h("li", {}, server(b.explanation)))) : null,
     e.results.length ? table([t("Result"), t("Value"), t("Uncertainty"), t("Based on")], e.results.map((r) => [
       [words(r.indicator), r.subject ? h("div", { class: "soft small" }, words(r.subject)) : null],
       /^(extent|centroid)_/.test(r.indicator) && r.value.unit === "deg"
@@ -612,12 +612,12 @@ function execution(c, e, titles, state) {
       uncertainty(r.uncertainty),
       [tag(r.classification), flags(r.flags.filter((f) => f.code !== "synthetic_input"))]]),
     titles.get(e.method_id) ?? e.method_id) : null,
-    reasons.length ? h("p", { class: "soft small" }, t`Not propagated: ${reasons.join(" ")}`) : null,
+    reasons.length ? h("p", { class: "soft small" }, t`Not propagated: ${server(reasons.join(" "))}`) : null,
     e.results.length ? h("details", {}, h("summary", {}, t("Inputs and limits")), facts([
-      [t("Inputs"), listed(e.inputs.map((i) => i.description))],
+      [t("Inputs"), listed(e.inputs.map((i) => server(i.description)))],
       [t("Sources"), c.sources([...new Set(e.inputs.flatMap((i) => i.evidence_ids))]) || t("None")],
       [t("Method"), `${e.method_id} ${e.method_version}`],
-      [t("Limits"), h("ul", {}, e.limitations.map((l) => h("li", {}, l)))]])) : null);
+      [t("Limits"), h("ul", {}, e.limitations.map((l) => h("li", {}, server(l))))]])) : null);
 }
 
 // Findings
@@ -645,24 +645,25 @@ async function findings(c) {
 /** A finding about an input starts with the code of that input. */
 function statement(text) {
   const [, code, rest] = /^([a-z]+(?:_[a-z]+)*): (.*)$/s.exec(text) ?? [];
-  return code ? t`${words(code)}: ${known(rest)}` : text;
+  // Some codes, such as series:NAME, are part of the text itself.
+  return code && language === "en" ? `${words(code)}: ${rest}` : server(text);
 }
 
 function finding(c, f) {
-  const lines = (title, list) => (list.length ? [title, h("ul", {}, list.map((x) => h("li", {}, x)))] : null);
+  const lines = (title, list) => (list.length ? [title, h("ul", {}, list.map((x) => h("li", {}, server(x))))] : null);
   return h("li", { class: "tight" },
     h("div", { class: "head" }, h("strong", {}, statement(f.statement)),
       h("div", { class: "row" }, f.depends_on_synthetic_data ? tag("synthetic") : null, tag("strength", words(f.strength)))),
     h("details", {}, h("summary", {}, t("Why")), facts([
-      [t("Kind"), words(f.kind)], [t("Reason"), f.rationale], lines(t("Would no longer hold if"), f.invalidated_by),
-      lines(t("Would improve it"), f.would_improve), lines(t("Not known"), f.unknowns.map(words)),
+      [t("Kind"), words(f.kind)], [t("Reason"), server(f.rationale)], lines(t("Would no longer hold if"), f.invalidated_by),
+      lines(t("Would improve it"), f.would_improve), lines(t("Not known"), f.unknowns),
       f.evidence_ids.length ? [t("Sources"), c.sources(f.evidence_ids)] : null, lines(t("Based on"), f.basis)])));
 }
 
 // Report
 
 async function report(c) {
-  const text = await getText(`${c.base}/report?format=markdown`);
+  const text = await getText(`${c.base}/report?format=markdown&language=${language}`);
   const name = fileName(c.site.name);
   return [
     h("div", { class: "row no-print" },
@@ -670,7 +671,6 @@ async function report(c) {
       button(t("Download Markdown"), () => download(`${name}.md`, text, "text/markdown")),
       button(t("Download JSON"), async () => download(`${name}-report.json`,
         JSON.stringify(await get(`${c.base}/report`), null, 2), "application/json"))),
-    rtl ? h("p", { class: "soft no-print" }, t("The report is written in English.")) : null,
-    renderMarkdown(text),
+    renderMarkdown(text, language),
   ];
 }

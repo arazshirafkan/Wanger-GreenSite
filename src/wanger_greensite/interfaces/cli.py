@@ -398,7 +398,7 @@ def _report(s: Any, o: Options) -> None:
 
     report = s.reports.site_report(o.site_id)
     text = (
-        render_markdown(report)
+        render_markdown(report, o.language)
         if o.format == "markdown"
         else json.dumps(to_jsonable(report), indent=2, ensure_ascii=False)
     )
@@ -572,6 +572,9 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--criteria", type=Path, help="JSON list of weighted criteria")
     report = add(groups, "report", "write a site report", _report, "site_id")
     report.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    report.add_argument(
+        "--language", choices=("en", "fa"), default="en", help="of the Markdown report"
+    )
     output(report)
     return parser
 

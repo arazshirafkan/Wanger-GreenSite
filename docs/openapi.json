@@ -10058,6 +10058,7 @@
   },
   "/api/v1/sites/{site_id}/report": {
    "get": {
+    "description": "The language applies to the Markdown report. The JSON report is in English.",
     "operationId": "report_api_v1_sites__site_id__report_get",
     "parameters": [
      {
@@ -10081,6 +10082,20 @@
         "markdown"
        ],
        "title": "Format",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "language",
+      "required": false,
+      "schema": {
+       "default": "en",
+       "enum": [
+        "en",
+        "fa"
+       ],
+       "title": "Language",
        "type": "string"
       }
      }

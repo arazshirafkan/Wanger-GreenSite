@@ -10,11 +10,14 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, RedirectResponse
 from starlette.exceptions import HTTPException
 
+from wanger_greensite import reporting
+
 FOLDER = Path(__file__).parent
 TYPES = {
     ".html": "text/html",
     ".css": "text/css",
     ".js": "text/javascript",
+    ".json": "application/json",
     ".svg": "image/svg+xml",
 }
 HEADERS = {
@@ -32,6 +35,7 @@ HEADERS = {
 def add_web(app: FastAPI) -> None:
     """Serve the interface at /app/ and open it from the root address."""
     files = {file.name: file for file in FOLDER.iterdir() if file.suffix in TYPES}
+    files["fa.json"] = Path(reporting.__file__).with_name("fa.json")
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:

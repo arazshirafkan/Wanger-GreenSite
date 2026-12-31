@@ -38,7 +38,7 @@ from wanger_greensite.infrastructure.settings import Settings, load_settings
 from wanger_greensite.interfaces import schemas, views
 from wanger_greensite.interfaces.demo import create_demo
 from wanger_greensite.interfaces.web import add_web
-from wanger_greensite.reporting.markdown import render_markdown
+from wanger_greensite.reporting.markdown import Language, render_markdown
 from wanger_greensite.reporting.model import ProjectExport, SiteReport
 from wanger_greensite.shared.serialization import to_jsonable
 
@@ -459,10 +459,15 @@ def _routes(s: Services) -> APIRouter:
         return s.comparison.compare(site_id, body.scenario_ids, criteria)
 
     @r.get("/sites/{site_id}/report", tags=["reports"], response_model=SiteReport)
-    def report(site_id: Id, format: Literal["json", "markdown"] = "json") -> Response:
+    def report(
+        site_id: Id, format: Literal["json", "markdown"] = "json", language: Language = "en"
+    ) -> Response:
+        """The language applies to the Markdown report. The JSON report is in English."""
         document = s.reports.site_report(site_id)
         if format == "markdown":
-            return PlainTextResponse(render_markdown(document), media_type="text/markdown")
+            return PlainTextResponse(
+                render_markdown(document, language), media_type="text/markdown"
+            )
         return JSONResponse(to_jsonable(document))
 
     return r
