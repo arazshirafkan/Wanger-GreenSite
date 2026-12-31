@@ -103,6 +103,10 @@ Reports, findings, and comparisons use current results only. The history keeps t
 - **Checked against:** a separate three-dimensional ray calculation.
 - **Limits:** one instant; the overhang is at the window head and wider than the window; surroundings are ignored.
 
+## Sun path diagram
+
+The diagram in the web interface uses the equations of `solar-position` every ten minutes on 21 March, 21 June, and 21 December. It is a picture, not a stored result: it has no execution record and does not enter comparisons or findings.
+
 ## Comparing scenarios
 
 The comparison uses the current result of each scenario for each indicator, also if they come from different runs. The first scenario is the baseline.

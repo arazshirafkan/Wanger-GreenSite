@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from tests.unit.test_climate_files import epw
 from wanger_greensite.interfaces.cli import main
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -125,3 +126,28 @@ def test_errors_are_clear(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     assert "parameters.0.name" in missing(*bad, "tower=20m", status=1)
     folder = missing("boundary", "import", site, tmp_path, status=1)
     assert folder.startswith("Error:")
+
+
+def test_climate_files(cli: Cli, tmp_path: Path) -> None:
+    project = cli.record("project", "create", "Synthetic")["id"]
+    source = ("--source", "Synthetic", "--type", "dataset", "--synthetic")
+    evidence = cli.record("evidence", project, *source)["id"]
+    site = cli.record("site", "add", project, "Synthetic")["id"]
+    label = ("--classification", "synthetic", "--evidence", evidence)
+    weather, table = tmp_path / "weather.epw", tmp_path / "table.csv"
+    # Older files name places in Latin-1.
+    weather.write_bytes(epw().replace("Nowhere", "Nirgendwö").encode("latin-1"))
+    stored = json.loads(
+        cli("climate", "import-epw", site, weather, *label, "--variable", "air_temperature")
+    )
+    assert [s["name"] for s in stored] == [
+        "Dry bulb temperature, Nirgendwö, XXX",
+        "Daily mean temperature, Nirgendwö, XXX",
+    ]
+    table.write_text("time,T\n2026-01-01,1\n2026-01-02,2\n", encoding="utf-8")
+    columns = ("--time-column", "time", "--value-column", "T", "--name", "Synthetic")
+    kind = ("--variable", "air_temperature", "--statistic", "mean", "--unit", "degC")
+    command = ("climate", "import-csv", site, table, *label, *columns, *kind)
+    assert "no UTC offset" in cli(*command, "--measured-at", "Nowhere", status=1)
+    stored = json.loads(cli(*command, "--measured-at", "Nowhere", "--utc-offset=+01:00"))
+    assert stored[0]["start"] == "2026-01-01T00:00:00+01:00"

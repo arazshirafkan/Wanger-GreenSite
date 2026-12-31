@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import uvicorn
 
+from tests.unit.test_climate_files import epw
 from wanger_greensite.bootstrap import Services, build_services
 from wanger_greensite.infrastructure.settings import Settings
 from wanger_greensite.interfaces.api import create_app
@@ -163,7 +164,7 @@ def test_a_person_can_take_a_site_from_nothing_to_a_report(page: Any, tmp_path: 
     observation.get_by_label("How it is known").select_option("synthetic")
     observation.get_by_role("button", name="Add observation").click()
     expect(page.get_by_text("2 Mar 2026, 09:30 UTC")).to_be_visible()
-    series = opened(page, "Add a climate series")
+    series = opened(page, "Type a climate series")
     series.get_by_label("Name", exact=True).fill("Invented days")
     series.get_by_label("Variable").select_option("air_temperature")
     series.get_by_label("Each sample is").select_option("mean")
@@ -178,6 +179,38 @@ def test_a_person_can_take_a_site_from_nothing_to_a_report(page: Any, tmp_path: 
     series.get_by_role("button", name="Add climate series").click()
     expect(page.get_by_role("img", name=re.compile("Invented days: 4 samples"))).to_be_visible()
     expect(page.get_by_text("5 Jan 2026, 00:00 UTC+01:00 to 9 Jan 2026")).to_be_visible()
+
+    weather = tmp_path / "synthetic.epw"
+    weather.write_text(epw(years=(2004, 1998)), encoding="utf-8")
+    imported = opened(page, "Import a weather file")
+    imported.get_by_label("Weather file (EPW)").set_input_files(weather)
+    imported.get_by_label("How it is known").select_option("synthetic")
+    imported.get_by_label(re.compile("Synthetic plan")).check()
+    imported.get_by_role("button", name="Import weather file").click()
+    expect(page.get_by_role("alert")).to_contain_text("nominal year")
+    imported.get_by_label("Nominal year").fill("2027")
+    imported.get_by_role("button", name="Import weather file").click()
+    chart = page.get_by_role("img", name=re.compile("Daily mean temperature, Nowhere, XXX"))
+    expect(chart).to_be_visible()
+    measured = tmp_path / "table.csv"
+    measured.write_text("time;rain\n2026-01-01;1,5\n2026-01-02;0\n", encoding="utf-8")
+    imported = opened(page, "Import a table")
+    imported.get_by_label("Table (CSV)").set_input_files(measured)
+    for label, text in (
+        ("Column with the times", "time"),
+        ("Column with the samples", "rain"),
+        ("UTC offset of the times", "+01:00"),
+        ("Name", "Invented rain"),
+        ("Where it was measured", "Nowhere"),
+    ):
+        imported.get_by_label(label, exact=True).fill(text)
+    imported.get_by_label("Variable").select_option("precipitation")
+    imported.get_by_label("Each sample is").select_option("total")
+    imported.get_by_label("Unit", exact=True).select_option("mm")
+    imported.get_by_label("How it is known").select_option("synthetic")
+    imported.get_by_label(re.compile("Synthetic plan")).check()
+    imported.get_by_role("button", name="Import table").click()
+    expect(page.get_by_role("img", name=re.compile("Invented rain: 2 samples"))).to_be_visible()
 
     page.get_by_role("link", name="Scenarios", exact=True).click()
     for name, length in (("Long", "40"), ("Short", "20")):
@@ -213,6 +246,9 @@ def test_a_person_can_take_a_site_from_nothing_to_a_report(page: Any, tmp_path: 
     run.get_by_label("Heating base temperature", exact=True).fill("18")
     run.get_by_role("button", name="Run analysis").click()
     expect(page.get_by_text("sun at 21 Jun 2026, 13:00 UTC+02:00")).to_be_visible()
+    sky = page.get_by_role("img", name=re.compile("Path of the sun"))
+    sky.hover()
+    expect(page.locator(".tip:visible")).to_contain_text("from north")
 
     page.get_by_role("link", name="Findings", exact=True).click()
     expect(page.get_by_role("heading", name="Missing information")).to_be_visible()

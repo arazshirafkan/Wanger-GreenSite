@@ -15,8 +15,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from wanger_greensite import __version__
 from wanger_greensite.adapters.geojson import boundary_feature
+from wanger_greensite.analysis.solar import FIRST_YEAR, LAST_YEAR
 from wanger_greensite.bootstrap import Services, build_services
-from wanger_greensite.domain.analysis import AnalysisParameters, ExecutionState
+from wanger_greensite.domain.analysis import AnalysisParameters, ExecutionState, SunPaths
 from wanger_greensite.domain.comparison import (
     Criterion,
     DataAssessment,
@@ -361,6 +362,22 @@ def _routes(s: Services) -> APIRouter:
     def register_climate(site_id: Id, body: schemas.ClimateSeriesCreate) -> views.ClimateSeriesView:
         return views.ClimateSeriesView.of(s.sites.register_climate_series(site_id, body.fields()))
 
+    def store_file(
+        site_id: str, body: schemas.EpwImport | schemas.CsvImport
+    ) -> list[views.ClimateSeriesView]:
+        stored = s.sites.register_climate_set(site_id, body.records())
+        return [views.ClimateSeriesView.of(series) for series in stored]
+
+    @r.post("/sites/{site_id}/climate-files/epw", status_code=201, tags=["evidence"])
+    def import_epw(site_id: Id, body: schemas.EpwImport) -> list[views.ClimateSeriesView]:
+        """Store the series of an EnergyPlus weather file: all of them, or none."""
+        return store_file(site_id, body)
+
+    @r.post("/sites/{site_id}/climate-files/csv", status_code=201, tags=["evidence"])
+    def import_csv(site_id: Id, body: schemas.CsvImport) -> list[views.ClimateSeriesView]:
+        """Store one column of a table with a header line and ISO 8601 times."""
+        return store_file(site_id, body)
+
     @r.get("/sites/{site_id}/climate-series", tags=["evidence"])
     def list_climate(
         site_id: Id, limit: Limit = 10, offset: Offset = 0
@@ -395,6 +412,13 @@ def _routes(s: Services) -> APIRouter:
         return views.page_of(
             views.RunView, s.analysis.list_runs(site_id, limit=limit, offset=offset)
         )
+
+    @r.get("/sites/{site_id}/sun-paths", tags=["analysis"])
+    def sun_paths(
+        site_id: Id, year: Annotated[int, Query(ge=FIRST_YEAR, le=LAST_YEAR)]
+    ) -> SunPaths:
+        """Return the path of the sun on the 21st of March, June, and December."""
+        return s.analysis.sun_paths(site_id, year)
 
     @r.get("/sites/{site_id}/analysis-history", tags=["analysis"])
     def analysis_history(site_id: Id) -> tuple[ExecutionState, ...]:

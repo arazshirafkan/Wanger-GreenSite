@@ -5,7 +5,7 @@ from datetime import date, datetime
 from enum import StrEnum
 
 from wanger_greensite.domain.errors import InvalidValueError
-from wanger_greensite.domain.geometry import SoftwareVersion
+from wanger_greensite.domain.geometry import GeographicPoint, SoftwareVersion
 from wanger_greensite.domain.quality import Classification, QualityFlag
 from wanger_greensite.domain.quantities import (
     Dimension,
@@ -200,6 +200,33 @@ class Currency(StrEnum):
     # A newer execution answers the same question.
     SUPERSEDED = "superseded"
     NO_RESULTS = "no_results"
+
+
+@dataclass(frozen=True, slots=True)
+class SunPathPoint:
+    time: datetime
+    altitude: float  # degrees above the horizon, without refraction
+    azimuth: float  # degrees clockwise from true north
+
+
+@dataclass(frozen=True, slots=True)
+class SunPathDay:
+    day: date
+    # Only while the centre of the sun is above the horizon.
+    points: tuple[SunPathPoint, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SunPaths:
+    """Geometry for a diagram. It says nothing about cloud, terrain, or shading."""
+
+    site_id: str
+    location: GeographicPoint
+    location_source: InputKind
+    classification: Classification
+    time_zone: str
+    max_angle_error: Quantity
+    days: tuple[SunPathDay, ...]
 
 
 @dataclass(frozen=True, slots=True)

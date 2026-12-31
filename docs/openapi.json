@@ -1931,6 +1931,132 @@
     "title": "CriterionScore",
     "type": "object"
    },
+   "CsvImport": {
+    "additionalProperties": false,
+    "properties": {
+     "aggregation_method": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aggregation Method"
+     },
+     "classification": {
+      "$ref": "#/components/schemas/Classification"
+     },
+     "content": {
+      "description": "The text of the file. GreenSite does not keep the file.",
+      "title": "Content",
+      "type": "string"
+     },
+     "evidence_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+     },
+     "measurement_height": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Quantity"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Above ground."
+     },
+     "measurement_location": {
+      "title": "Measurement Location",
+      "type": "string"
+     },
+     "measurement_point": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GeographicPoint"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "WGS 84."
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quality_notes": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quality Notes"
+     },
+     "statistic": {
+      "$ref": "#/components/schemas/SampleStatistic"
+     },
+     "time_column": {
+      "title": "Time Column",
+      "type": "string"
+     },
+     "uncertainty": {
+      "$ref": "#/components/schemas/Uncertainty",
+      "default": {
+       "kind": "not_stated"
+      }
+     },
+     "unit": {
+      "$ref": "#/components/schemas/Unit"
+     },
+     "utc_offset": {
+      "anyOf": [
+       {
+        "pattern": "^[+-](0\\d|1[0-4]):[0-5]\\d$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "If the times state none.",
+      "title": "Utc Offset"
+     },
+     "value_column": {
+      "title": "Value Column",
+      "type": "string"
+     },
+     "variable": {
+      "$ref": "#/components/schemas/ClimateVariable"
+     }
+    },
+    "required": [
+     "content",
+     "classification",
+     "evidence_ids",
+     "time_column",
+     "value_column",
+     "name",
+     "variable",
+     "statistic",
+     "unit",
+     "measurement_location"
+    ],
+    "title": "CsvImport",
+    "type": "object"
+   },
    "Currency": {
     "description": "Whether results may still be used.",
     "enum": [
@@ -2221,6 +2347,82 @@
      "created_at"
     ],
     "title": "DecisionView",
+    "type": "object"
+   },
+   "EpwImport": {
+    "additionalProperties": false,
+    "properties": {
+     "classification": {
+      "$ref": "#/components/schemas/Classification"
+     },
+     "content": {
+      "description": "The text of the file. GreenSite does not keep the file.",
+      "title": "Content",
+      "type": "string"
+     },
+     "daily_means": {
+      "default": true,
+      "description": "Also store daily mean temperatures, which degree days need.",
+      "title": "Daily Means",
+      "type": "boolean"
+     },
+     "evidence_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+     },
+     "nominal_year": {
+      "anyOf": [
+       {
+        "maximum": 2098.0,
+        "minimum": 1901.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Labels the hours of a typical year.",
+      "title": "Nominal Year"
+     },
+     "quality_notes": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quality Notes"
+     },
+     "variables": {
+      "default": [
+       "air_temperature",
+       "relative_humidity",
+       "wind_speed",
+       "solar_irradiance"
+      ],
+      "items": {
+       "$ref": "#/components/schemas/ClimateVariable"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "title": "Variables",
+      "type": "array"
+     }
+    },
+    "required": [
+     "content",
+     "classification",
+     "evidence_ids"
+    ],
+    "title": "EpwImport",
     "type": "object"
    },
    "ErrorDetail": {
@@ -6363,6 +6565,95 @@
     "title": "StatementKind",
     "type": "string"
    },
+   "SunPathDay": {
+    "properties": {
+     "day": {
+      "format": "date",
+      "title": "Day",
+      "type": "string"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/SunPathPoint"
+      },
+      "title": "Points",
+      "type": "array"
+     }
+    },
+    "required": [
+     "day",
+     "points"
+    ],
+    "title": "SunPathDay",
+    "type": "object"
+   },
+   "SunPathPoint": {
+    "properties": {
+     "altitude": {
+      "title": "Altitude",
+      "type": "number"
+     },
+     "azimuth": {
+      "title": "Azimuth",
+      "type": "number"
+     },
+     "time": {
+      "format": "date-time",
+      "title": "Time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "time",
+     "altitude",
+     "azimuth"
+    ],
+    "title": "SunPathPoint",
+    "type": "object"
+   },
+   "SunPaths": {
+    "description": "Geometry for a diagram. It says nothing about cloud, terrain, or shading.",
+    "properties": {
+     "classification": {
+      "$ref": "#/components/schemas/Classification"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/SunPathDay"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "location": {
+      "$ref": "#/components/schemas/GeographicPoint"
+     },
+     "location_source": {
+      "$ref": "#/components/schemas/InputKind"
+     },
+     "max_angle_error": {
+      "$ref": "#/components/schemas/Quantity"
+     },
+     "site_id": {
+      "title": "Site Id",
+      "type": "string"
+     },
+     "time_zone": {
+      "title": "Time Zone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "site_id",
+     "location",
+     "location_source",
+     "classification",
+     "time_zone",
+     "max_angle_error",
+     "days"
+    ],
+    "title": "SunPaths",
+    "type": "object"
+   },
    "TransformationStep": {
     "properties": {
      "description": {
@@ -9087,6 +9378,182 @@
     ]
    }
   },
+  "/api/v1/sites/{site_id}/climate-files/csv": {
+   "post": {
+    "description": "Store one column of a table with a header line and ISO 8601 times.",
+    "operationId": "import_csv_api_v1_sites__site_id__climate_files_csv_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "site_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "title": "Site Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CsvImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ClimateSeriesView"
+         },
+         "title": "Response Import Csv Api V1 Sites  Site Id  Climate Files Csv Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "Import Csv",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
+  "/api/v1/sites/{site_id}/climate-files/epw": {
+   "post": {
+    "description": "Store the series of an EnergyPlus weather file: all of them, or none.",
+    "operationId": "import_epw_api_v1_sites__site_id__climate_files_epw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "site_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "title": "Site Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EpwImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ClimateSeriesView"
+         },
+         "title": "Response Import Epw Api V1 Sites  Site Id  Climate Files Epw Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "Import Epw",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
   "/api/v1/sites/{site_id}/climate-series": {
    "get": {
     "operationId": "list_climate_api_v1_sites__site_id__climate_series_get",
@@ -9934,6 +10401,91 @@
     "summary": "Create Scenario",
     "tags": [
      "scenarios"
+    ]
+   }
+  },
+  "/api/v1/sites/{site_id}/sun-paths": {
+   "get": {
+    "description": "Return the path of the sun on the 21st of March, June, and December.",
+    "operationId": "sun_paths_api_v1_sites__site_id__sun_paths_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "site_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "title": "Site Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "year",
+      "required": true,
+      "schema": {
+       "maximum": 2099,
+       "minimum": 1901,
+       "title": "Year",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SunPaths"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "Sun Paths",
+    "tags": [
+     "analysis"
     ]
    }
   }
