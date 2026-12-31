@@ -40,7 +40,9 @@ The first milestone is not a full BIM authoring tool, structural design system, 
 - `docs/ENGINEERING_RULES.md` — implementation and quality rules.
 - `docs/DATA_POLICY.md` — provenance, licensing, quality, and uncertainty.
 - `docs/SAFETY_BOUNDARIES.md` — permitted claims and professional boundaries.
-- `docs/decisions/` — durable architecture decision records.
+- `docs/LOCAL_DEVELOPMENT.md` — setup, quality checks, and dependency changes.
+- `docs/decisions/` — durable architecture decision records, each with an explicit status.
+- `docs/proposals/` — design proposals; not accepted decisions.
 
 ## Development status
 
