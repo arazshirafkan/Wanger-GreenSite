@@ -33,3 +33,9 @@ It sends 150 pairs of updates to different fields, 150 pairs to the same field, 
 | Boundary uploads refused | 29 of 40 | 0 of 40 |
 
 Version 0.1.0 was measured on SQLite only.
+
+`measure_history.py` times a site with a long history. On one development machine, a report took 0.03 s with 100 runs, 0.13 s with 500, and 0.54 s with 2,000. These times depend on the machine.
+
+```bash
+uv run python validation/measure_history.py $R/history-sqlite.json
+```

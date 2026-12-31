@@ -1,0 +1,26 @@
+{
+ "database": "SQLite",
+ "results": [
+  {
+   "runs": 100,
+   "seconds_per_new_run": 0.009,
+   "history_seconds": 0.029,
+   "report_seconds": 0.031,
+   "decision_support_seconds": 0.029
+  },
+  {
+   "runs": 500,
+   "seconds_per_new_run": 0.008,
+   "history_seconds": 0.121,
+   "report_seconds": 0.125,
+   "decision_support_seconds": 0.121
+  },
+  {
+   "runs": 2000,
+   "seconds_per_new_run": 0.008,
+   "history_seconds": 0.531,
+   "report_seconds": 0.542,
+   "decision_support_seconds": 0.586
+  }
+ ]
+}
