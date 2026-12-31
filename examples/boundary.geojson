@@ -1,0 +1,8 @@
+{
+  "type": "Feature",
+  "properties": { "note": "SYNTHETIC example. This is not a real site." },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[9.0, 51.0], [9.0012, 51.0], [9.0012, 51.0005], [9.0, 51.0005], [9.0, 51.0]]]
+  }
+}

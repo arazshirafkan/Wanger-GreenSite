@@ -1,0 +1,9 @@
+[
+  {
+    "indicator": "footprint_area",
+    "weight": 1,
+    "worst": { "magnitude": 360, "unit": "m2" },
+    "best": { "magnitude": 240, "unit": "m2" },
+    "rationale": "Synthetic example: leave open space"
+  }
+]

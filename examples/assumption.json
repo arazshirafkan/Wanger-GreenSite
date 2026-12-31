@@ -1,0 +1,8 @@
+{
+  "description": "The synthetic site is level.",
+  "reason": "The example has no terrain data.",
+  "origin": "example author",
+  "impact": "high",
+  "confidence": "low",
+  "synthetic": true
+}
