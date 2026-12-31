@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "claude/greensite-v1-release-candidate"]
+    branches: ["main", "claude/greensite-v1-release-candidate", "claude/greensite-v1-finalization"]
   # Also for a pull request that builds on another one.
   pull_request:
 
@@ -70,9 +70,34 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
-      - run: uv sync --locked --extra dev
+      - run: uv sync --locked --extra dev --extra engines
       - name: Run all tests, on SQLite and PostgreSQL
         run: uv run --with 'psycopg[binary]==3.*' pytest
+
+  other-systems:
+    name: Tests on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["windows-latest", "macos-latest"]
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      # Without the optional engine, so that this case is tested too.
+      - run: uv sync --locked --extra dev
+      - name: Run the tests on SQLite
+        run: uv run pytest
+      - name: Write the example report
+        run: uv run greensite demo --output demo-output
 
   browser:
     name: Web interface in Chromium
