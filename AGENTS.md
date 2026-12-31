@@ -22,6 +22,20 @@ If two instructions conflict, do not silently choose. Explain the conflict and r
 - Do not commit generated artifacts, caches, local datasets, credentials, or environment files.
 - Do not change licensing, deployment, DNS, paid services, or external infrastructure without explicit approval.
 
+## Integration and competitive discipline
+
+Follow `docs/INTEGRATION_AND_COMPETITIVE_STRATEGY.md` and accepted ADRs for all build-vs-integrate decisions.
+
+- Build and own the differentiated decision workflow, canonical site/project model, evidence/provenance, orchestration, comparison, and reporting.
+- Integrate or partner for mature specialist engines when technical fit, licensing, commercial rights, cost, governance, and validation permit.
+- Compete selectively on fragmented workflows and interoperability; do not clone mature tools without evidence.
+- Keep the domain vendor-neutral. Isolate providers behind narrow adapters and map provider payloads into Wanger-owned canonical contracts.
+- Preserve method/engine identity and version, units, assumptions, input coverage, provenance, quality, uncertainty, and limitations when normalizing results.
+- Require a documented API/SDK, license, commercial-use, pricing, privacy, maintenance, validation, and exit-path review before selecting an integration.
+- Unknown terms or costs are blockers. Never assume that API access grants commercial redistribution or embedding rights.
+- Do not reverse engineer proprietary systems or bypass their terms.
+- Phase 0 permits architecture proposals only; no speculative adapters, external calls, credentials, accounts, paid services, or integration implementation.
+
 ## Engineering discipline
 
 - Prefer explicit types, pure domain functions, deterministic behavior, and dependency injection.
