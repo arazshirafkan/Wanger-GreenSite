@@ -48,6 +48,12 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 
 **Exit gate:** target users can complete the workflow and correctly interpret its warnings.
 
+## Integration strategy gate
+
+Before any specialist engine or data provider is integrated, create a decision record covering user value, build-vs-integrate-vs-partner rationale, API/SDK fit, commercial and license rights, pricing/quotas, privacy/data governance, validation, maintenance, portability, fallback, and exit strategy. Unknown terms or costs block selection.
+
+The foundation phase may propose the smallest necessary adapter boundaries and canonical result contracts only. It must not build speculative adapters or a generic plugin framework.
+
 ## Later strategic directions (not authorized by this roadmap alone)
 
 - building energy simulation and optimization;

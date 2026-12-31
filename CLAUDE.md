@@ -15,7 +15,8 @@ Before making changes, read:
 5. `docs/ENGINEERING_RULES.md`
 6. `docs/DATA_POLICY.md`
 7. `docs/SAFETY_BOUNDARIES.md`
-8. All relevant records in `docs/decisions/`
+8. `docs/INTEGRATION_AND_COMPETITIVE_STRATEGY.md`
+9. All relevant records in `docs/decisions/`
 
 Also inspect the actual repository state, git status, existing tests, configuration, and recent history. Do not assume the repository matches an earlier prompt.
 
