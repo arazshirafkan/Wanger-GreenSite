@@ -1,0 +1,99 @@
+# Architecture
+
+## Status
+
+Proposed foundation architecture. These choices are intentionally small and should be revisited through architecture decision records as evidence and implementation needs emerge.
+
+## Architectural style
+
+Start with a **modular monolith** and a Python domain/core package. Do not split into microservices before scale, ownership, or deployment evidence justifies the operational cost.
+
+Keep the domain core independent from web frameworks, storage engines, external data vendors, and user-interface technology.
+
+## Initial technology direction
+
+- Python 3.12 or newer, subject to runtime availability and dependency compatibility.
+- `uv` for Python project and dependency management.
+- Pydantic for boundary/schema validation where appropriate.
+- pytest for automated tests.
+- Ruff for linting and formatting.
+- Shapely and pyproj only when geometry/CRS functionality is introduced and tested.
+- FastAPI may be introduced when a real API boundary is required.
+- PostGIS, raster processing, EnergyPlus, Radiance, pvlib, and other specialist engines are later integrations, not automatic first-commit dependencies.
+
+Do not add a dependency just because it appears on this list. Each dependency needs a concrete use, license check, maintenance check, and test strategy.
+
+## Proposed logical layers
+
+### 1. Domain
+
+Owns core concepts and invariants:
+
+- Project
+- Site and SiteBoundary
+- CoordinateReference
+- DatasetReference / Evidence
+- Measurement or typed observation
+- Assumption
+- AnalysisMethod
+- Indicator / Result
+- Scenario
+- Uncertainty and QualityFlag
+
+Domain code must not call network services, read environment variables, or depend on a web framework.
+
+### 2. Application
+
+Coordinates use cases:
+
+- create/validate site;
+- register evidence;
+- evaluate an indicator;
+- compare supported scenarios;
+- assemble a report.
+
+Application services orchestrate domain logic and ports. They do not contain provider-specific HTTP logic.
+
+### 3. Ports and adapters
+
+Define interfaces for external capabilities:
+
+- terrain/elevation provider;
+- climate/weather provider;
+- solar resource provider;
+- map/context provider;
+- persistence;
+- report rendering.
+
+Adapters implement these interfaces and preserve provider metadata and license constraints. Provider-specific fields must not leak into the domain model without an explicit mapping.
+
+### 4. Infrastructure
+
+Contains provider clients, persistence implementations, file import/export, observability, and later deployment concerns.
+
+### 5. Interfaces
+
+CLI, API, and UI are delivery mechanisms. They call application use cases and must not own engineering calculations.
+
+## Data flow
+
+Input -> validation -> provenance registration -> normalization with units/CRS -> application use case -> versioned method -> result with quality/uncertainty -> report projection.
+
+A failed or incomplete upstream step must produce an explicit failure or warning, not a fabricated fallback value.
+
+## Numerical and geospatial rules
+
+- Coordinate reference systems must be explicit; never assume latitude/longitude for arbitrary coordinates.
+- Preserve original source values and metadata when transforming data.
+- Record transformations, software/method versions, units, and tolerances.
+- Use geodesic/projected calculations appropriate to the task; do not calculate area or distance in degrees.
+- Avoid premature precision. Report precision must reflect source quality and method limitations.
+- Keep time zones and observation periods explicit for time-dependent datasets.
+
+## Integration strategy
+
+Prefer open standards and stable interfaces. Evaluate IFC, GeoJSON, GeoPackage, CSV, and documented APIs according to the actual exchange need. Integrate mature simulation engines where appropriate; do not claim equivalence to them without benchmark and validation work.
+
+## Explicit non-goals
+
+No microservices, Kubernetes, mandatory cloud platform, paid API, proprietary data lock-in, or LLM-generated engineering calculations in the foundation.
