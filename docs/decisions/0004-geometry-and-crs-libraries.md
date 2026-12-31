@@ -1,8 +1,8 @@
 # ADR 0004: pyproj and Shapely Behind a Verification Port
 
-- **Status:** Accepted for V1 under the owner's delegated implementation authority (V1 build instruction, 2026-12-31). Open to owner review.
+- **Status:** Proposed. Implemented in V1 for evaluation; the product owner has not accepted it.
 - **Date:** 2026-12-31
-- **Decision owners:** Wanger GreenSite project owner (delegated for V1).
+- **Decision owners:** Wanger GreenSite project owner (decision pending).
 
 ## Context
 

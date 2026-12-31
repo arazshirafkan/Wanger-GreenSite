@@ -1,10 +1,10 @@
 # ADR 0007: Document Persistence and a Local-Only API
 
-- **Status:** Accepted for V1 under the owner's delegated implementation authority (V1 build instruction, 2026-12-31). Open to owner review.
+- **Status:** Proposed. Implemented in V1 for evaluation; the product owner has not accepted it.
 - **Date:** 2026-12-31
-- **Decision owners:** Wanger GreenSite project owner (delegated for V1).
+- **Decision owners:** Wanger GreenSite project owner (decision pending).
 
-## Decision
+## Proposed decision
 
 1. **Storage:** SQLAlchemy Core with one table per entity. Each row has relational keys and one JSON document, which is validated by the domain when read. SQLite is the default; PostgreSQL also works.
 2. **Migrations:** Alembic, applied at startup.

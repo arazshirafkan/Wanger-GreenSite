@@ -1,14 +1,14 @@
 # ADR 0005: Classified Values, Units, and Uncertainty
 
-- **Status:** Accepted for V1 under the owner's delegated implementation authority (V1 build instruction, 2026-12-31). Open to owner review.
+- **Status:** Proposed. Implemented in V1 for evaluation; the product owner has not accepted it.
 - **Date:** 2026-12-31
-- **Decision owners:** Wanger GreenSite project owner (delegated for V1).
+- **Decision owners:** Wanger GreenSite project owner (decision pending).
 
 ## Context
 
 Project policy requires explicit classification, units, unknowns, and uncertainty. An earlier draft of this ADR proposed making *synthetic* a separate marker. The owner's V1 instruction and `docs/DATA_POLICY.md` both list it as a classification, so that proposal was dropped.
 
-## Decision
+## Proposed decision
 
 1. **Classification** is exactly one of measured, observed, modelled, estimated, assumed, synthetic, or unknown.
 2. **Evidence** also carries a synthetic marker. A value linked to synthetic evidence must be classified as synthetic.

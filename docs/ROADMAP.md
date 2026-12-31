@@ -6,7 +6,7 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 
 - [x] Establish product, architecture, safety, data, and agent contracts.
 - [x] Establish Python package, quality tooling, and minimal CI.
-- [x] Define the first domain model and validation strategy (ADRs 0003 to 0005; open to owner review).
+- [x] Define the first domain model and validation strategy (ADRs 0003 to 0005 are proposed, not accepted).
 - [x] Review initial dependencies and licenses (`docs/LOCAL_DEVELOPMENT.md`).
 
 **Exit gate:** clean CI, documented domain boundaries, reproducible local setup, and an agreed first vertical slice.

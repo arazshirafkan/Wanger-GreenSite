@@ -19,6 +19,7 @@
 - **No encryption** of the database or connection.
 - **No rate limiting**, and no limit on total stored data.
 - **No deletion.** Data stays until the database file is removed. A retention and deletion design is required before storing real customer data.
+- **Last write wins** when two requests change the same field. Changes to different fields are both kept.
 - **No audit trail** for edits to projects, sites, or assumption reviews.
 - **CI does not scan dependencies.** They were checked once, on 2026-12-31, with pip-audit.
 

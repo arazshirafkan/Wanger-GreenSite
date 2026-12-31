@@ -38,16 +38,16 @@ A run with mixed states is `partial`, or `failed` if nothing succeeded.
 - **Method:** low-accuracy equations from Meeus, *Astronomical Algorithms*, as used by the NOAA solar calculator.
 - **Input:** boundary centroid or stated location, and an instant with a UTC offset, from 1901 to 2099.
 - **Output:** altitude without refraction, and azimuth from true north (degrees).
-- **Checked against:** pvlib 0.16.2's implementation of the NREL Solar Position Algorithm (SPA), at 6,000 random places and times between latitudes 85° south and north. The largest differences were 0.016° in altitude and 0.015° in azimuth, scaled by the cosine of altitude. Ten positions are kept as tests, including the published SPA example.
+- **Checked against:** pvlib 0.16.2's implementation of the NREL Solar Position Algorithm (SPA), at 6,000 random places and times between latitudes 85° south and north, and astropy 8.0.3 at 1,500. The largest differences were 0.016° in altitude and in azimuth, scaled by the cosine of altitude. Ten positions are kept as tests, including the published SPA example.
 - **Limits:** geometry only. It does not give irradiance, energy, or shading.
 
-## solar-day 1.0
+## solar-day 1.1
 
 - **Method:** times when the sun's centre is 90.833° from the zenith. This allows for standard refraction and the solar radius.
 - **Input:** location, date, and site time zone.
 - **Output:** sunrise, solar noon, and sunset (local time), day length (hours), and noon altitude (degrees). Sunrise and sunset are unknown when the sun does not cross the horizon.
-- **Checked against:** SPA altitude at the calculated times for 600 random cases between latitudes 60° south and north. The largest difference was 6 seconds. Five days are kept as tests.
-- **Limits:** real refraction and terrain can shift observed times by minutes. Latitudes beyond 60° were not part of this comparison.
+- **Checked against:** times when SPA altitude is −0.833°. The largest difference was 5 seconds up to latitude 60° (800 events), 11 seconds from 60° to 66° (400), and 82 seconds from 66° to 89° (466). Five days are kept as tests.
+- **Limits:** real refraction and terrain can shift observed times by minutes. Beyond latitude 66°, three events next to a period of polar day or night were missed.
 
 ## climate-summary 1.0
 
@@ -80,6 +80,8 @@ A run with mixed states is `partial`, or `failed` if nothing succeeded.
 - **Limits:** one instant; the overhang is at the window head and wider than the window; surroundings are ignored.
 
 ## Comparing scenarios
+
+Only the latest run of each scenario is compared. A note names methods that have results only in an earlier run. Each value carries its classification, and `contains_synthetic_data` marks the whole comparison.
 
 Values are comparable only with the same method, version, unit, and shared inputs (boundary, series, and parameters). Other rows are marked `incompatible` or `missing_values`.
 

@@ -28,12 +28,12 @@ CI does not run them.
 
 ## Reference values
 
-Solar values were generated with pvlib 0.16.2, which is not a dependency. The test file records how. Do not change a reference value to make a test pass; find the cause first.
+Solar values were generated with pvlib 0.16.2, which is not a dependency. The wider comparison can be repeated with `artifacts/greensite-v1-audit/verify_solar.py`. Do not change a reference value to make a test pass; find the cause first.
 
 ## Known gaps
 
 - No property-based or fuzz tests.
-- No load, concurrency, or large-project tests in the suite.
+- No load or large-project tests, and only one concurrency test.
 - No tests on Windows or macOS.
 - No comparison with surveyed boundaries.
 - No coverage threshold.
