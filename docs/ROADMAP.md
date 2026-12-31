@@ -1,0 +1,61 @@
+# Roadmap
+
+Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A later phase starts only when its entry criteria are met.
+
+## Phase 0 — Repository and engineering foundation
+
+- [x] Establish product, architecture, safety, data, and agent contracts.
+- [ ] Establish Python package, quality tooling, and minimal CI.
+- [ ] Agree on the first domain model and validation strategy.
+- [ ] Review initial dependencies and licenses.
+
+**Exit gate:** clean CI, documented domain boundaries, reproducible local setup, and an agreed first vertical slice.
+
+## Phase 1 — Site and evidence foundation
+
+- [ ] Site/project domain model.
+- [ ] Geometry and coordinate-reference validation.
+- [ ] Evidence/provenance model.
+- [ ] Explicit units, quality flags, and missing-data representation.
+- [ ] Deterministic fixtures and boundary tests.
+
+**Exit gate:** a site and its evidence can be represented and validated without relying on a live provider.
+
+## Phase 2 — First verified site indicators
+
+- [ ] Select one or two indicators with accessible, documented source data.
+- [ ] Define calculation method, input requirements, limitations, and tolerances.
+- [ ] Implement provider adapter(s) behind interfaces.
+- [ ] Build repeatable reference tests and compare against trusted references.
+- [ ] Produce a transparent result record.
+
+**Exit gate:** independent review supports the stated method and its bounded use. If validation is unavailable, the indicator remains experimental.
+
+## Phase 3 — Preliminary scenario comparison
+
+- [ ] Define a constrained scenario input format.
+- [ ] Compare only metrics with defensible methods and sufficient inputs.
+- [ ] Make assumptions and trade-offs visible.
+- [ ] Prevent unsupported ranking or false precision.
+
+**Exit gate:** a reviewer can reproduce and understand why scenarios differ.
+
+## Phase 4 — Report and workflow usability
+
+- [ ] Generate a report with sources, dates, methods, assumptions, uncertainty, and limitations.
+- [ ] Add a minimal user workflow after domain and report contracts stabilize.
+- [ ] Conduct usability tests with target users.
+
+**Exit gate:** target users can complete the workflow and correctly interpret its warnings.
+
+## Later strategic directions (not authorized by this roadmap alone)
+
+- building energy simulation and optimization;
+- renewable-energy system sizing and hybrid optimization;
+- embodied carbon and life-cycle assessment;
+- BIM/IFC/Revit/Rhino interoperability;
+- regulatory datasets and jurisdiction-specific checks;
+- collaboration, accounts, billing, APIs, and integrations;
+- operational digital twins and live monitoring.
+
+Each direction requires a separate product decision, data/license review, technical validation plan, and user evidence.
