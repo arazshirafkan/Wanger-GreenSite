@@ -6,6 +6,7 @@ from enum import StrEnum
 
 from wanger_greensite.domain.analysis import IndicatorValue
 from wanger_greensite.domain.errors import InvalidValueError
+from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import Quantity, Unit
 
 
@@ -23,6 +24,7 @@ class ComparisonCell:
     # Difference from the first scenario; None unless the row is comparable.
     difference_from_baseline: Quantity | None
     note: str | None = None
+    classification: Classification | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +86,7 @@ class ScenarioRunReference:
 @dataclass(frozen=True, slots=True)
 class ScenarioComparison:
     site_id: str
+    contains_synthetic_data: bool
     scenarios: tuple[ScenarioRunReference, ...]
     rows: tuple[ComparisonRow, ...]
     criteria: tuple[Criterion, ...]
@@ -146,6 +149,7 @@ class Finding:
 @dataclass(frozen=True, slots=True)
 class DecisionSupport:
     site_id: str
+    contains_synthetic_data: bool
     findings: tuple[Finding, ...]
 
 

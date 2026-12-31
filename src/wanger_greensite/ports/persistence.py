@@ -28,6 +28,10 @@ class Repository[T](Protocol):
         """Return the entity or raise NotFoundError."""
         ...
 
+    def get_for_update(self, entity_id: str) -> T:
+        """Like ``get``, but block other writers of it until this unit of work ends."""
+        ...
+
     def list(
         self, parent_id: str | None = None, *, limit: int | None = None, offset: int = 0
     ) -> list[T]:

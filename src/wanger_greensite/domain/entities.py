@@ -28,6 +28,7 @@ from wanger_greensite.domain.quantities import (
     Unit,
     Unknown,
     dimension_of,
+    require_convertible,
 )
 from wanger_greensite.domain.validation import require_aware, require_text
 
@@ -256,6 +257,8 @@ class Observation:
             raise InvalidValueError("A wind speed cannot be negative.")
         if isinstance(self.uncertainty, UncertaintyInterval):
             self.uncertainty.lower.to(value.unit)
+        # Later reads convert these values, so every conversion must succeed.
+        require_convertible(value, self.uncertainty)
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,6 +336,10 @@ class ClimateSeries:
             raise InvalidValueError("The sampling interval must be positive.")
         if not 1 <= len(self.values) <= MAX_SAMPLES:
             raise InvalidValueError(f"A series needs between 1 and {MAX_SAMPLES} samples.")
+        try:
+            _ = self.end
+        except OverflowError as error:
+            raise InvalidValueError("The series ends after the last supported date.") from error
         expected = CLIMATE_DIMENSIONS[self.variable]
         if dimension_of(self.unit) is not expected:
             raise UnitError(f"{self.variable} needs a unit of {expected}.")

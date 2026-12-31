@@ -54,7 +54,7 @@ class ProjectService:
     def update(self, project_id: str, changes: Fields) -> Project:
         with self.context.unit_of_work() as uow:
             project = replace(
-                uow.projects.get(project_id), **changes, updated_at=self.context.clock()
+                uow.projects.get_for_update(project_id), **changes, updated_at=self.context.clock()
             )
             uow.projects.replace(project)
             uow.commit()
@@ -136,7 +136,9 @@ class SiteService:
 
     def update(self, site_id: str, changes: Fields) -> Site:
         with self.context.unit_of_work() as uow:
-            site = replace(uow.sites.get(site_id), **changes, updated_at=self.context.clock())
+            site = replace(
+                uow.sites.get_for_update(site_id), **changes, updated_at=self.context.clock()
+            )
             uow.sites.replace(site)
             uow.commit()
         return site
@@ -155,8 +157,12 @@ class SiteService:
         evidence_ids: tuple[str, ...],
     ) -> SiteBoundary:
         """Verify the geometry and store it as a new revision."""
-        if classification is Classification.MEASURED and not evidence_ids:
-            raise InvalidValueError("A measured boundary needs evidence, such as a survey.")
+        if classification in (Classification.MEASURED, Classification.OBSERVED) and (
+            not evidence_ids
+        ):
+            raise InvalidValueError(
+                "A measured or observed boundary needs evidence, such as a survey."
+            )
         with self.context.unit_of_work() as uow:
             site = uow.sites.get(site_id)
             evidence = check_evidence(uow, site.project_id, evidence_ids, classification)
@@ -236,7 +242,7 @@ class SiteService:
         """Record a review. An accepted assumption is still an assumption."""
         with self.context.unit_of_work() as uow:
             assumption = replace(
-                uow.assumptions.get(assumption_id),
+                uow.assumptions.get_for_update(assumption_id),
                 review_status=status,
                 review_note=note,
                 reviewed_at=self.context.clock(),

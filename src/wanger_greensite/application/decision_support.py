@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
 
-from wanger_greensite.application.comparison import uses_outdated_boundary
+from wanger_greensite.application.comparison import uses_outdated_inputs
 from wanger_greensite.application.context import Context
 from wanger_greensite.application.snapshot import SiteSnapshot, load_snapshot
 from wanger_greensite.domain.analysis import AnalysisMethod, BlockerCode, InputName
@@ -70,10 +70,7 @@ def assess_data(s: SiteSnapshot, methods: tuple[AnalysisMethod, ...]) -> DataAss
         DataItem(
             "climate_series",
             False,
-            InputState.PRESENT if s.climate_series else InputState.MISSING,
-            f"{len(s.climate_series)} series supplied."
-            if s.climate_series
-            else "No climate data is supplied. None is fetched or assumed.",
+            *_climate_state(s),
             needed(InputName.CLIMATE_SERIES),
         ),
         DataItem(
@@ -127,6 +124,14 @@ def assess_data(s: SiteSnapshot, methods: tuple[AnalysisMethod, ...]) -> DataAss
     )
 
 
+def _climate_state(s: SiteSnapshot) -> tuple[InputState, str]:
+    if not s.climate_series:
+        return InputState.MISSING, "No climate data is supplied. None is fetched or assumed."
+    if all(c.classification is Classification.SYNTHETIC for c in s.climate_series):
+        return InputState.WEAK, "Every climate series is synthetic, not real site data."
+    return InputState.PRESENT, f"{len(s.climate_series)} series supplied."
+
+
 def _boundary_item(s: SiteSnapshot, needed_for: tuple[str, ...]) -> DataItem:
     if s.boundary is None:
         state, text = InputState.MISSING, "No boundary is supplied."
@@ -136,6 +141,8 @@ def _boundary_item(s: SiteSnapshot, needed_for: tuple[str, ...]) -> DataItem:
         state, text = InputState.WEAK, "The boundary has no evidence for its source."
     elif s.boundary.classification is Classification.UNKNOWN:
         state, text = InputState.WEAK, "The boundary has no stated classification."
+    elif s.boundary.classification is Classification.SYNTHETIC:
+        state, text = InputState.WEAK, "The boundary is synthetic, not real site data."
     else:
         state = InputState.PRESENT
         text = f"Revision {s.boundary.revision}, classified as {s.boundary.classification}."
@@ -172,7 +179,7 @@ def build_findings(s: SiteSnapshot, methods: tuple[AnalysisMethod, ...]) -> Deci
                 ("rule:no-supported-opportunity",),
             )
         )
-    return DecisionSupport(s.site.id, tuple(findings))
+    return DecisionSupport(s.site.id, s.contains_synthetic_data, tuple(findings))
 
 
 def _data_findings(s: SiteSnapshot, methods: tuple[AnalysisMethod, ...]) -> Iterable[Finding]:
@@ -249,9 +256,8 @@ def _boundary_findings(s: SiteSnapshot) -> Iterable[Finding]:
 
 def _result_findings(s: SiteSnapshot) -> Iterable[Finding]:
     names = {scenario.id: scenario.name for scenario in s.scenarios}
-    current = s.boundary.id if s.boundary else None
-    for scenario_id, run in s.runs.items():
-        if uses_outdated_boundary(run, current):
+    for scenario_id, run in s.history.latest.items():
+        if uses_outdated_inputs(run, s.site, s.boundary):
             continue  # reported by _next_analyses
         for r in run.results:
             name = names.get(scenario_id or "", "")
@@ -278,8 +284,7 @@ def _result_findings(s: SiteSnapshot) -> Iterable[Finding]:
 
 def _next_analyses(s: SiteSnapshot) -> Iterable[Finding]:
     names = {scenario.id: scenario.name for scenario in s.scenarios}
-    current = s.boundary.id if s.boundary else None
-    if None not in s.runs:
+    if None not in s.history.latest:
         yield Finding(
             StatementKind.RECOMMENDATION,
             FindingCategory.NEXT_ANALYSIS,
@@ -287,20 +292,29 @@ def _next_analyses(s: SiteSnapshot) -> Iterable[Finding]:
             (s.site.id,),
         )
     for scenario in s.scenarios:
-        if scenario.id not in s.runs:
+        if scenario.id not in s.history.latest:
             yield Finding(
                 StatementKind.RECOMMENDATION,
                 FindingCategory.NEXT_ANALYSIS,
                 f"Run the analyses for scenario '{scenario.name}'.",
                 (scenario.id,),
             )
-    for scenario_id, run in s.runs.items():
+    for scenario_id, run in s.history.latest.items():
         label = f"scenario '{names[scenario_id]}'" if scenario_id else "the site"
-        if uses_outdated_boundary(run, current):
+        if uses_outdated_inputs(run, s.site, s.boundary):
             yield Finding(
                 StatementKind.RECOMMENDATION,
                 FindingCategory.NEXT_ANALYSIS,
-                f"Run the analyses for {label} again: the boundary has changed since.",
+                f"Run the analyses for {label} again: the boundary, "
+                "location, or time zone has changed since.",
+                (run.id,),
+            )
+        if omitted := s.history.omitted_methods.get(scenario_id):
+            yield Finding(
+                StatementKind.RECOMMENDATION,
+                FindingCategory.NEXT_ANALYSIS,
+                f"Run all analyses for {label} together. Only the latest run is reported, and it "
+                f"has no results for: {', '.join(omitted)}. An earlier run has them.",
                 (run.id,),
             )
         for execution in run.executions:

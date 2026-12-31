@@ -6,11 +6,10 @@ from importlib.metadata import version
 from wanger_greensite.application.comparison import build_comparison
 from wanger_greensite.application.context import Context
 from wanger_greensite.application.decision_support import assess_data, build_findings
-from wanger_greensite.application.snapshot import SiteSnapshot, load_snapshot
+from wanger_greensite.application.snapshot import load_snapshot
 from wanger_greensite.domain.analysis import AnalysisMethod
 from wanger_greensite.domain.entities import ClimateSeries
 from wanger_greensite.domain.geometry import SoftwareVersion
-from wanger_greensite.domain.quality import Classification
 from wanger_greensite.ports.geospatial import GeospatialProcessor
 from wanger_greensite.reporting.model import (
     REPORT_SCHEMA_VERSION,
@@ -40,13 +39,13 @@ class ReportService:
     def site_report(self, site_id: str) -> SiteReport:
         with self.context.unit_of_work() as uow:
             s = load_snapshot(uow, site_id)
-        analysed = [scenario for scenario in s.scenarios if scenario.id in s.runs]
+        analysed = [scenario for scenario in s.scenarios if scenario.id in s.history.latest]
         return SiteReport(
             schema_version=REPORT_SCHEMA_VERSION,
             generated_at=self.context.clock(),
             software=self._software(),
             language="en",
-            contains_synthetic_data=_contains_synthetic(s),
+            contains_synthetic_data=s.contains_synthetic_data,
             project=s.project,
             site=s.site,
             boundary=s.boundary,
@@ -57,10 +56,8 @@ class ReportService:
             scenarios=s.scenarios,
             data_assessment=assess_data(s, self.methods),
             methods=self.methods,
-            runs=tuple(s.runs.values()),
-            comparison=build_comparison(
-                site_id, analysed, s.runs, (), s.boundary.id if s.boundary else None
-            )
+            runs=tuple(s.history.latest.values()),
+            comparison=build_comparison(s.site, s.boundary, analysed, s.history)
             if len(analysed) > 1
             else None,
             decision_support=build_findings(s, self.methods),
@@ -99,14 +96,6 @@ class ReportService:
             SoftwareVersion("wanger-greensite", version("wanger-greensite")),
             *self.geospatial.software(),
         )
-
-
-def _contains_synthetic(s: SiteSnapshot) -> bool:
-    classifications = {o.classification for o in s.observations}
-    classifications |= {c.classification for c in s.climate_series}
-    if s.boundary:
-        classifications.add(s.boundary.classification)
-    return Classification.SYNTHETIC in classifications or any(e.synthetic for e in s.evidence)
 
 
 def _summarize(series: ClimateSeries) -> ClimateSeriesSummary:

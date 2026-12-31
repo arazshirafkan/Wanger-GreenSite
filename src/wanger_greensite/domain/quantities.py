@@ -211,3 +211,20 @@ def uncertainty_bounds(value: Quantity, uncertainty: Uncertainty) -> tuple[float
     else:
         width = half.to(value.unit).magnitude
     return value.magnitude - width, value.magnitude + width
+
+
+def require_convertible(value: Quantity, uncertainty: Uncertainty) -> None:
+    """Reject an uncertainty of another dimension, and magnitudes that overflow."""
+    if isinstance(uncertainty, StandardUncertainty | ExpandedUncertainty):
+        width = (
+            uncertainty.value
+            if isinstance(uncertainty, StandardUncertainty)
+            else uncertainty.half_width
+        )
+        if width.dimension is not value.dimension:
+            raise UnitError(f"The uncertainty of a {value.dimension} needs a unit of that kind.")
+    bounds = uncertainty_bounds(value, uncertainty) or ()
+    for magnitude in (value.magnitude, *bounds):
+        for unit in Unit:
+            if dimension_of(unit) is value.dimension:
+                Quantity(magnitude, value.unit).to(unit)

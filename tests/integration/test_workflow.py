@@ -465,7 +465,7 @@ def test_critical_assumption_oversized_building_and_stale_run(
     add_boundary(services, site)
     found = categories(services, site)
     assert FindingCategory.CONSTRAINT not in found
-    assert any("boundary has changed" in s for s in found[FindingCategory.NEXT_ANALYSIS])
+    assert any("time zone has changed" in s for s in found[FindingCategory.NEXT_ANALYSIS])
 
 
 def test_decision_history_checks_references(

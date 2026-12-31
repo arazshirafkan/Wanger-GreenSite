@@ -165,7 +165,7 @@ class SolarPositionEngine:
 class SolarDayEngine:
     method = AnalysisMethod(
         id="solar-day",
-        version="1.0",
+        version="1.1",
         name="Sunrise, sunset, and solar noon",
         category="solar-geometry",
         description=(
@@ -184,6 +184,8 @@ class SolarDayEngine:
             *_SOLAR_LIMITS,
             "Real refraction varies, so observed times can differ by minutes, most at high "
             "latitudes.",
+            "Beyond the polar circles, times can be over a minute off, and an event next to a "
+            "period of polar day or night can be missed.",
         ),
         applicability="Years 1901 to 2099. The solar day is the one whose noon is on the date.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
@@ -195,11 +197,15 @@ class SolarDayEngine:
         assert location is not None and day is not None and zone is not None
         sun = sun_day(location.latitude, location.longitude, day, ZoneInfo(zone))
         absent = Unknown(
-            UnknownReason.NOT_APPLICABLE, "The sun does not cross the horizon on this day."
+            UnknownReason.NOT_APPLICABLE,
+            "No sunrise and sunset pair was found. The sun probably stays above or below the "
+            "horizon; compare the noon altitude.",
         )
         length: IndicatorValue = absent
         if sun.sunrise and sun.sunset:
-            length = Quantity((sun.sunset - sun.sunrise).total_seconds() / 3600, Unit.HOUR)
+            # Subtracting local times would ignore a clock change between them.
+            seconds = sun.sunset.timestamp() - sun.sunrise.timestamp()
+            length = Quantity(seconds / 3600, Unit.HOUR)
         values: dict[str, IndicatorValue] = {
             "sunrise": sun.sunrise or absent,
             "solar_noon": sun.noon,
@@ -207,7 +213,7 @@ class SolarDayEngine:
             "day_length": length,
             "solar_noon_altitude": Quantity(sun.noon_altitude, Unit.DEGREE),
         }
-        uses = tuple(dict.fromkeys((inputs.location_source, InputKind.SITE, InputKind.PARAMETER)))
+        uses = (inputs.location_source, InputKind.PARAMETER)
         return tuple(IndicatorOutput(k, v, uses) for k, v in values.items())
 
 

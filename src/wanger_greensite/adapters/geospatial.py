@@ -212,7 +212,8 @@ def _measure(geographic: BoundaryGeometry, geod: Geod) -> BoundaryMeasures:
     west, east, south, north = min(xs), max(xs), min(ys), max(ys)
     if east - west > 180:
         raise GeometryError(
-            "The boundary appears to cross the 180 degree meridian, which is not supported."
+            "The boundary appears to cross the 180 degree meridian or surround a pole, which "
+            "is not supported."
         )
     area = perimeter = 0.0
     for rings in geographic.polygons:

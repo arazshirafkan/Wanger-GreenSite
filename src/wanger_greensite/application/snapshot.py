@@ -1,9 +1,8 @@
-"""A consistent read of everything known about one site."""
+"""Everything known about one site, read in one unit of work."""
 
 from dataclasses import dataclass
 
-from wanger_greensite.application.comparison import latest_runs
-from wanger_greensite.domain.analysis import AnalysisRun
+from wanger_greensite.application.comparison import RunHistory, load_run_history
 from wanger_greensite.domain.entities import (
     Assumption,
     ClimateSeries,
@@ -15,6 +14,7 @@ from wanger_greensite.domain.entities import (
     Site,
     SiteBoundary,
 )
+from wanger_greensite.domain.quality import Classification
 from wanger_greensite.ports.persistence import UnitOfWork
 
 
@@ -28,9 +28,17 @@ class SiteSnapshot:
     assumptions: tuple[Assumption, ...]
     climate_series: tuple[ClimateSeries, ...]
     scenarios: tuple[Scenario, ...]
-    # Newest run per scenario; the key None holds the newest site-only run.
-    runs: dict[str | None, AnalysisRun]
+    history: RunHistory
     decisions: tuple[DecisionRecord, ...]
+
+    @property
+    def contains_synthetic_data(self) -> bool:
+        used = {o.classification for o in self.observations}
+        used |= {c.classification for c in self.climate_series}
+        used |= {r.classification for run in self.history.latest.values() for r in run.results}
+        if self.boundary:
+            used.add(self.boundary.classification)
+        return Classification.SYNTHETIC in used or any(e.synthetic for e in self.evidence)
 
 
 def load_snapshot(uow: UnitOfWork, site_id: str) -> SiteSnapshot:
@@ -44,6 +52,6 @@ def load_snapshot(uow: UnitOfWork, site_id: str) -> SiteSnapshot:
         assumptions=tuple(uow.assumptions.list(site_id)),
         climate_series=tuple(uow.climate_series.list(site_id)),
         scenarios=tuple(uow.scenarios.list(site_id)),
-        runs=latest_runs(uow, site_id),
+        history=load_run_history(uow, site_id),
         decisions=tuple(uow.decisions.list(site.project_id)),
     )

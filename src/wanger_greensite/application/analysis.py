@@ -9,7 +9,7 @@ from datetime import UTC
 from importlib.metadata import version
 
 from wanger_greensite.analysis.contracts import AnalysisEngine, AnalysisInputs, IndicatorOutput
-from wanger_greensite.application.context import Context
+from wanger_greensite.application.context import Context, describe_location, describe_parameter
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     AnalysisParameters,
@@ -253,12 +253,11 @@ def _references(
             )
         )
     if InputKind.SITE in output.uses and inputs.site.location is not None:
-        point = inputs.site.location
         references.append(
             InputReference(
                 InputKind.SITE,
                 inputs.site.id,
-                f"Stated site location {point.latitude}, {point.longitude}",
+                describe_location(inputs.site.location),
                 Classification.UNKNOWN,
             )
         )
@@ -284,7 +283,9 @@ def _references(
         )
     if InputKind.PARAMETER in output.uses:
         references.extend(
-            InputReference(InputKind.PARAMETER, name, f"{name} = {value}", Classification.ASSUMED)
+            InputReference(
+                InputKind.PARAMETER, name, describe_parameter(name, value), Classification.ASSUMED
+            )
             for name, value in _method_parameters(method, inputs).items()
         )
     return tuple(references)

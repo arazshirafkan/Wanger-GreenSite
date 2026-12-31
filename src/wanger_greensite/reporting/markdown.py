@@ -6,6 +6,7 @@ from datetime import datetime
 
 from wanger_greensite.domain.analysis import AnalysisResult, AnalysisRun, IndicatorValue
 from wanger_greensite.domain.comparison import FindingCategory
+from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import (
     ExpandedUncertainty,
     StandardUncertainty,
@@ -319,6 +320,8 @@ def _comparison(r: SiteReport) -> list[str]:
         cells = []
         for cell in row.cells:
             text = _value(cell.value, row.indicator)
+            if cell.classification is Classification.SYNTHETIC:
+                text += " **synthetic**"
             if cell.difference_from_baseline is not None:
                 d = cell.difference_from_baseline
                 text += f" ({'+' if d.magnitude >= 0 else ''}{_value(d)})"

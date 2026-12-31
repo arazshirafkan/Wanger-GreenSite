@@ -111,6 +111,14 @@ class SqlRepository[T: _Entity]:
             raise NotFoundError(f"No {self._kind.__name__} has this identifier.")
         return from_jsonable(self._kind, document)
 
+    def get_for_update(self, entity_id: str) -> T:
+        # SQLite has no SELECT FOR UPDATE. An update that changes nothing takes
+        # the write lock on both databases before the record is read.
+        self._connection.execute(
+            sa.update(self._table).where(self._table.c.id == entity_id).values(id=entity_id)
+        )
+        return self.get(entity_id)
+
     def list(
         self, parent_id: str | None = None, *, limit: int | None = None, offset: int = 0
     ) -> list[T]:
