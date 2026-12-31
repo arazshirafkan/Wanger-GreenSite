@@ -2,8 +2,8 @@
 
 import { listed, t } from "./language.js";
 import { all, choices, get, patch, post, remove } from "./api.js";
-import { button, download, facts, fileName, h, invalidBanner, moment, notify, tag, words } from "./dom.js";
-import { evidenceField, form, saveChanges, section } from "./forms.js";
+import { button, download, facts, fileName, h, invalidBanner, moment, notify, number, tag, words } from "./dom.js";
+import { evidenceField, form, moreFields, saveChanges, section } from "./forms.js";
 
 const go = (hash) => {
   location.hash = hash;
@@ -71,7 +71,7 @@ export async function projectsPage() {
   };
 }
 
-const evidenceFields = async () => [
+const evidenceFields = async (evidence) => [
   { name: "source_name", label: t("Name of the source"), required: true, example: t("Survey plan 12/2026") },
   { name: "evidence_type", label: t("Kind"), type: "choice", required: true,
     options: await choices("EvidenceType") },
@@ -86,28 +86,61 @@ const evidenceFields = async () => [
   { name: "spatial_coverage", label: t("Area that it covers") },
   { name: "quality_notes", label: t("Notes on quality"), type: "area" },
   { name: "synthetic", label: t("This is invented data, not about a real site"), type: "check" },
+  moreFields([
+    { name: "file", label: t("Source file"), type: "file", wide: true,
+      help: t("The file stays on your computer. Its name, size, and SHA-256 checksum are stored, so that it can be recognized later.") },
+    { name: "steps", label: t("Processing steps"), type: "area", rows: 3,
+      help: t("What was done to the data before you entered it. One step per line, in order.") },
+    { name: "observed_from", label: t("Data starts at (UTC)"), type: "utc" },
+    { name: "observed_to", label: t("Data ends at (UTC)"), type: "utc" },
+    { name: "resolution", label: t("Resolution"), help: t("For example: 1 m grid, or hourly.") },
+    { name: "crs", label: t("Coordinate system"), code: true, example: "EPSG:25832" },
+    { name: "original_units", label: t("Original units") },
+    { name: "supersedes_id", label: t("Replaces the source"), type: "choice", empty: t("None"),
+      options: evidence.map((e) => [e.id, e.source_name]) },
+  ]),
 ];
 
-const newEvidence = async (project, reload) =>
-  form(await evidenceFields(), t("Add source"), async ({ terms, attribution, ...values }) => {
+/** Describe a file without sending it anywhere. */
+async function describeFile(file) {
+  if (!file) return null;
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  const sha256 = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return { name: file.name, media_type: file.type || null, size_bytes: file.size, sha256 };
+}
+
+const newEvidence = async (project, evidence, reload) =>
+  form(await evidenceFields(evidence), t("Add source"), async ({ terms, attribution, file, steps, ...values }) => {
     if (attribution && !terms) {
       throw Object.assign(new Error(t("State the license or terms together with the attribution.")),
         { fields: [] });
     }
     await post(`/projects/${project.id}/evidence`,
-      { ...values, license: terms ? { terms, attribution } : null });
+      { ...values, license: terms ? { terms, attribution } : null, file: await describeFile(file),
+        transformations: (steps ?? "").split("\n").map((x) => x.trim()).filter(Boolean)
+          .map((description) => ({ description })) });
     notify(t("Source added."));
     await reload();
   });
 
-const evidenceDetails = (e) => facts([
+const evidenceDetails = (e, names) => facts([
   [t("Provider"), e.provider], [t("Reference"), e.reference], [t("Terms"), e.license?.terms],
   e.license?.attribution && [t("Attribution"), e.license.attribution],
   [t("Confidence"), words(e.confidence)],
   e.spatial_coverage && [t("Covers"), e.spatial_coverage],
   e.retrieved_at && [t("Retrieved"), moment(e.retrieved_at)],
   e.published_at && [t("Published"), moment(e.published_at)],
-  e.file && [t("File"), e.file.name],
+  e.observed_from && [t("Data starts at (UTC)"), moment(e.observed_from)],
+  e.observed_to && [t("Data ends at (UTC)"), moment(e.observed_to)],
+  e.resolution && [t("Resolution"), e.resolution],
+  e.crs && [t("Coordinate system"), e.crs],
+  e.original_units && [t("Original units"), e.original_units],
+  e.supersedes_id && [t("Replaces the source"), names.get(e.supersedes_id) ?? e.supersedes_id],
+  e.file && [t("File"), [e.file.name,
+    e.file.size_bytes !== null && h("div", { class: "soft small" }, t`${number(e.file.size_bytes)} bytes`),
+    e.file.sha256 && h("div", { class: "soft small" }, `SHA-256 ${e.file.sha256}`)]],
+  e.transformations.length && [t("Processing steps"),
+    h("ol", {}, e.transformations.map((s) => h("li", {}, s.description)))],
   e.quality_notes && [t("Notes"), e.quality_notes],
   [t("Added"), moment(e.created_at)],
 ]);
@@ -180,9 +213,9 @@ export async function projectPage([id], reload) {
         evidence.items.length
           ? h("ul", { class: "list" }, evidence.items.map((e) => h("li", {},
               h("details", {}, h("summary", {}, `${e.source_name} (${words(e.evidence_type).toLowerCase()}) `,
-                e.synthetic ? tag("synthetic") : null), evidenceDetails(e)))))
+                e.synthetic ? tag("synthetic") : null), evidenceDetails(e, sourceNames)))))
           : null,
-        section(t("Add a source"), await newEvidence(project, reload))),
+        section(t("Add a source"), await newEvidence(project, evidence.items, reload))),
       h("section", { class: "stack" }, h("h2", {}, t("Decisions")),
         decisions.items.length
           ? h("ul", { class: "list" }, decisions.items.map((d) => h("li", { class: "tight" },

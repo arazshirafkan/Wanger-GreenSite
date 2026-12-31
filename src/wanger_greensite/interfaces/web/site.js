@@ -6,7 +6,7 @@ import { boundaryInput, readSamples } from "./boundary.js";
 import { button, degrees, download, facts, fileName, h, invalidBanner, moment, notify, number, problem, quantity,
   shown, syntheticBanner, table, tag, uncertainty, unit, words } from "./dom.js";
 import { climateChart, plan, polygonsOf, sampleTime, sunDiagram } from "./draw.js";
-import { evidenceField, form, saveChanges, section, standard } from "./forms.js";
+import { evidenceField, form, moreFields, point, saveChanges, section, standard } from "./forms.js";
 import { renderMarkdown } from "./markdown.js";
 
 const SECTIONS = [["", t("Overview")], ["boundary", t("Boundary")], ["data", t("Data")],
@@ -115,11 +115,7 @@ async function siteForm(c) {
     evidenceField(c.evidence, "location_evidence_ids", site.location_evidence_ids),
   ];
   return form(fields, t("Save"), ({ latitude, longitude, ...values }) => {
-    if ((latitude === null) !== (longitude === null)) {
-      throw Object.assign(new Error(t("Enter both latitude and longitude, or neither.")), { fields: [] });
-    }
-    const location = latitude === null ? null : { latitude, longitude };
-    return saveChanges(site, { ...values, location }, (body) => patch(c.base, body), c.reload);
+    return saveChanges(site, { ...values, location: point(latitude, longitude) }, (body) => patch(c.base, body), c.reload);
   });
 }
 
@@ -157,8 +153,8 @@ async function boundary(c) {
       help: t("EPSG:4326 is latitude and longitude. A survey plan names its own, such as EPSG:25832. Leave it empty if you do not know it.") },
     { name: "classification", label: t("How it is known"), type: "choice", required: true,
       options: await choices("Classification"), value: "unknown" },
-    { name: "uncertainty", label: t("Position uncertainty"), type: "quantity", units: ["m", "cm", "mm"],
-      help: t("Standard uncertainty of each coordinate. Fill it in only if the source states it.") },
+    { name: "uncertainty", label: t("Position uncertainty"), type: "uncertainty", units: ["m", "cm", "mm"],
+      help: t("Of each coordinate. Fill it in only if the source states it.") },
     evidenceField(c.evidence),
   ], t("Save boundary"), async (values, action) => {
     const geojson = await boundaryInput(values);
@@ -174,7 +170,7 @@ async function boundary(c) {
       return;
     }
     await post(`${c.base}/boundaries`, { geojson, crs, classification: values.classification,
-      evidence_ids: values.evidence_ids, position_uncertainty: standard(values.uncertainty) });
+      evidence_ids: values.evidence_ids, position_uncertainty: values.uncertainty });
     notify(t("Boundary saved."));
     await c.reload();
   }, [h("button", { type: "submit", value: "check" }, t("Check without saving"))]);
@@ -207,6 +203,8 @@ async function boundary(c) {
 
 const CLIMATE_UNITS = ["degC", "degF", "K", "%", "m/s", "km/h", "W/m2", "mm", "m"].map((u) => [u, unit(u)]);
 
+const QUALITY_NOTES = { name: "quality_notes", label: t("Notes on quality"), type: "area", rows: 2 };
+
 async function data(c) {
   const [observations, climate, assumptions, properties, classes, units, confidence, impact, variables,
     statistics] = await Promise.all([
@@ -224,15 +222,16 @@ async function data(c) {
     { name: "observed_property", label: t("What"), type: "choice", required: true, options: properties },
     { name: "value", label: t("Value"), type: "quantity", units: ["m", "deg", "degC", "m/s", "%", "K", "ft"] },
     classification,
-    { name: "uncertainty", label: t("Standard uncertainty"), type: "quantity",
-      units: ["m", "deg", "K", "m/s", "%"], help: t("Only if the source states it. For temperatures in K.") },
+    { name: "uncertainty", label: t("Uncertainty"), type: "uncertainty", interval: true,
+      units: ["m", "deg", "K", "m/s", "%", "degC", "ft"],
+      help: t("Only if the source states it. For temperatures in K, except for limits.") },
     { name: "method", label: t("Method"), help: t("Needed for measured and observed values.") },
     { name: "observed_at", label: t("When (UTC)"), type: "utc", help: t("Needed for measured and observed values.") },
     { name: "statement", label: t("Description"), type: "area", rows: 2,
       help: t("For something that has no number.") },
     evidenceField(c.evidence),
-  ], t("Add observation"), ({ uncertainty: u, ...values }) =>
-    post_("observations", t("Observation added."))({ ...values, uncertainty: standard(u) }));
+    moreFields([QUALITY_NOTES]),
+  ], t("Add observation"), post_("observations", t("Observation added.")));
   const assume = form([
     { name: "description", label: t("What is assumed"), required: true, wide: true },
     { name: "reason", label: t("Why"), required: true, wide: true },
@@ -245,6 +244,21 @@ async function data(c) {
     evidenceField(c.evidence),
     { name: "synthetic", label: t("This is invented for an example"), type: "check" },
   ], t("Add assumption"), post_("assumptions", t("Assumption added.")));
+  // What a station record says beyond its samples.
+  const station = moreFields([
+    { name: "latitude", label: t("Latitude of the station"), type: "number",
+      help: t("WGS 84, in degrees. North is positive.") },
+    { name: "longitude", label: t("Longitude of the station"), type: "number", help: t("East is positive.") },
+    { name: "measurement_height", label: t("Height above ground"), type: "quantity", units: ["m", "ft"] },
+    { name: "uncertainty", label: t("Uncertainty of each sample"), type: "uncertainty",
+      units: ["K", "%", "m/s", "W/m2", "mm"],
+      help: t("Only if the source states it. For temperatures in K.") },
+    { name: "aggregation_method", label: t("How the samples were formed"),
+      help: t("For example: mean of ten-minute values.") },
+    QUALITY_NOTES,
+  ]);
+  const placed = ({ latitude, longitude, ...values }) =>
+    ({ ...values, measurement_point: point(latitude, longitude) });
   const measure = form([
     { name: "name", label: t("Name"), required: true },
     { name: "variable", label: t("Variable"), type: "choice", required: true, options: variables },
@@ -260,14 +274,14 @@ async function data(c) {
     classification,
     { name: "values", label: t("Samples"), type: "area", rows: 6, required: true, code: true,
       help: t("One per line, or separated by commas or semicolons. Leave a line empty for a missing sample.") },
-    evidenceField(c.evidence),
+    evidenceField(c.evidence), station,
   ], t("Add climate series"), ({ offset, start, values, ...rest }) => {
     if (!/^[+-]\d\d:\d\d$/.test(offset)) {
       throw Object.assign(new Error(t("Write the UTC offset like +01:00.")), { fields: [] });
     }
     const time = start.length === 16 ? `${start}:00` : start;
     return post_("climate-series", t("Climate series added."))(
-      { ...rest, start: time + offset, values: readSamples(values) });
+      { ...placed(rest), start: time + offset, values: readSamples(values) });
   });
   const needText = async (file) => {
     if (!file) throw Object.assign(new Error(t("Choose a file.")), { fields: [] });
@@ -278,7 +292,7 @@ async function data(c) {
     { ...classification, help: t("A typical year (TMY) is modelled or estimated, not measured.") },
     { name: "nominal_year", label: t("Nominal year"), type: "number",
       help: t("Only for a typical year. It labels the hours; choose one that is not a leap year.") },
-    evidenceField(c.evidence),
+    evidenceField(c.evidence), moreFields([QUALITY_NOTES]),
   ], t("Import weather file"), async ({ file, ...values }) =>
     post_("climate-files/epw", t("Weather file imported."))({ ...values, content: await needText(file) }));
   const tableFile = form([
@@ -293,9 +307,9 @@ async function data(c) {
     { name: "statistic", label: t("Each sample is"), type: "choice", required: true, options: statistics },
     { name: "unit", label: t("Unit"), type: "choice", required: true, options: CLIMATE_UNITS },
     { name: "measurement_location", label: t("Where it was measured"), required: true },
-    classification, evidenceField(c.evidence),
+    classification, evidenceField(c.evidence), station,
   ], t("Import table"), async ({ file, ...values }) =>
-    post_("climate-files/csv", t("Table imported."))({ ...values, content: await needText(file) }));
+    post_("climate-files/csv", t("Table imported."))({ ...placed(values), content: await needText(file) }));
   return [
     invalidBanner([...observations.invalid, ...climate.invalid, ...assumptions.invalid]),
     h("div", { class: "tight" }, h("h2", {}, t("Observations")),
@@ -303,7 +317,8 @@ async function data(c) {
     observations.items.length ? table([t("What"), t("Value"), t("Uncertainty"), t("Known as"), t("Sources")],
       observations.items.map((o) => [words(o.observed_property),
         [o.value === null ? null : shown(o.value), o.statement && h("div", {}, o.statement),
-          o.observed_at && h("div", { class: "soft small" }, moment(o.observed_at))],
+          o.observed_at && h("div", { class: "soft small" }, moment(o.observed_at)),
+          o.quality_notes && h("div", { class: "soft small" }, o.quality_notes)],
         uncertainty(o.uncertainty), tag(o.classification), c.sources(o.evidence_ids) || t("None")]),
       t("Observations")) : null,
     section(t("Add an observation"), observe),
@@ -352,6 +367,11 @@ function climateSeries(c, series) {
       [t("Period"), t`${moment(series.start)} to ${moment(series.end)}`],
       [t("Complete"), quantity({ magnitude: series.completeness * 100, unit: "%" })],
       [t("Measured at"), series.measurement_location],
+      series.measurement_point && [t("Coordinates"),
+        `${degrees(series.measurement_point.latitude)}, ${degrees(series.measurement_point.longitude)}`],
+      [t("Height above ground"), series.measurement_height && quantity(series.measurement_height)],
+      series.aggregation_method && [t("How the samples were formed"), series.aggregation_method],
+      series.quality_notes && [t("Notes on quality"), series.quality_notes],
       [t("Uncertainty"), uncertainty(series.uncertainty)],
       [t("Sources"), c.sources(series.evidence_ids) || null],
     ]),

@@ -74,6 +74,10 @@ li {
 [dir="rtl"] :is(a, span, strong, div.small) {
   unicode-bidi: plaintext;
 }
+/* The help is always in the language of the page, even if it starts with a Latin word. */
+[dir="rtl"] span.help {
+  unicode-bidi: normal;
+}
 [dir="rtl"] .report :is(h1, h2, h3, h4, p, th, td, li) {
   text-align: left;
 }
@@ -310,6 +314,16 @@ textarea {
 textarea {
   min-height: 96px;
   resize: vertical;
+}
+.more > .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+  gap: 16px 20px;
+  padding-top: 14px;
+}
+.more .wide {
+  grid-column: 1 / -1;
 }
 .pair {
   display: grid;

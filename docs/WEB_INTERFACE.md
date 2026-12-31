@@ -40,7 +40,7 @@ The texts are in `fa.js`. A test fails if a text or a code has no translation.
 ## Limits
 
 - In Persian, reports, error messages, and most explanations that the server writes stay in English. The translation has not been reviewed by a building professional.
-- These need the command line or the API: files and processing steps of a source, interval or expanded uncertainty, and the height and position of a climate station.
+- A source file is described, not kept: the browser calculates its checksum and only sends its name, type, size, and checksum.
 - There is no undo. Records other than projects, sites, and assumption reviews cannot be edited.
 - A project of more than 5 MB must be imported with the command line.
 
