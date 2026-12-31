@@ -8,6 +8,7 @@
 - **Invalid stored records** no longer stop a report. They are named, left out of calculations, and kept in exports.
 - **Result history:** every execution is kept and shown as current, stale, or superseded. Comparison and findings use current results only.
 - **Synthetic label:** also for scenarios, assumptions, and site locations, and in every output.
+- **Climate files** (EPW and CSV) can be imported, and a diagram shows the paths of the sun.
 - **Uncertainty** is propagated where inputs state it, including the position uncertainty of a boundary. Otherwise the result says why not.
 - **Sunrise and sunset** near polar day and night are found reliably, each with its own error bound.
 - **Local time:** an instant can be given in local time. Skipped and repeated times are refused.

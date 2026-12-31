@@ -1,6 +1,6 @@
 """Use cases that create, read, and update project records."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -302,20 +302,29 @@ class SiteService:
         return assumption
 
     def register_climate_series(self, site_id: str, fields: Fields) -> ClimateSeries:
+        return self.register_climate_set(site_id, [fields])[0]
+
+    def register_climate_set(
+        self, site_id: str, records: Sequence[Fields]
+    ) -> tuple[ClimateSeries, ...]:
+        """Store all of the series, or none if one is not valid."""
         with self.context.unit_of_work(write=True) as uow:
             site = uow.sites.get(site_id)
-            series = ClimateSeries(
-                id=self.context.new_id(),
-                site_id=site_id,
-                created_at=self.context.clock(),
-                **fields,
-            )
-            if series.classification is Classification.ASSUMED:
-                raise InvalidValueError("A climate series cannot be classified as assumed.")
-            check_evidence(uow, site.project_id, series.evidence_ids, series.classification)
-            uow.climate_series.add(series)
+            added = []
+            for fields in records:
+                series = ClimateSeries(
+                    id=self.context.new_id(),
+                    site_id=site_id,
+                    created_at=self.context.clock(),
+                    **fields,
+                )
+                if series.classification is Classification.ASSUMED:
+                    raise InvalidValueError("A climate series cannot be classified as assumed.")
+                check_evidence(uow, site.project_id, series.evidence_ids, series.classification)
+                uow.climate_series.add(series)
+                added.append(series)
             uow.commit()
-        return series
+        return tuple(added)
 
     def list_climate_series(self, site_id: str, *, limit: int, offset: int) -> Page[ClimateSeries]:
         with self.context.unit_of_work() as uow:

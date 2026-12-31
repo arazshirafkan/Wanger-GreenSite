@@ -525,6 +525,44 @@ svg text {
 .chart .hair {
   stroke: var(--soft);
 }
+.sun {
+  max-width: 520px;
+  --day-1: light-dark(#f47230, #e76624);
+  --day-2: light-dark(#257de0, #338ced);
+  --day-3: light-dark(#00b894, #00a888);
+}
+.sun .path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.sun .d1 {
+  stroke: var(--day-1);
+}
+.sun .d2 {
+  stroke: var(--day-2);
+}
+.sun .d3 {
+  stroke: var(--day-3);
+}
+.sun circle.axis {
+  fill: none;
+}
+.sun .hour {
+  fill: var(--sheet);
+  stroke-width: 2;
+}
+.sun .name {
+  fill: var(--ink);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 5px;
+}
+.key {
+  width: 22px;
+  height: 10px;
+}
 .tip {
   position: absolute;
   top: 0;

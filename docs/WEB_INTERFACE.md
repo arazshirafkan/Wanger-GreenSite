@@ -16,9 +16,9 @@ Then open <http://127.0.0.1:8000>. **Open a synthetic example** adds a project w
 | Project | Add sites and sources, record decisions, export, edit, or delete |
 | Site: Overview | See the plan, the area, and which information is missing |
 | Site: Boundary | Load GeoJSON or type the corners, check them, and save |
-| Site: Data | Add observations, assumptions, and climate series; review assumptions |
+| Site: Data | Add observations and assumptions; import weather files (EPW) and tables (CSV); review assumptions |
 | Site: Scenarios | Describe building blocks, analyse them, and compare them |
-| Site: Analysis | Run methods and read results with their uncertainty, limits, and validity |
+| Site: Analysis | See the paths of the sun; run methods and read results with their uncertainty, limits, and validity |
 | Site: Findings | Read what the rules derive, with the reason for each |
 | Site: Report | Read, print, or download the report |
 

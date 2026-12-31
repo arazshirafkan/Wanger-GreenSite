@@ -12,6 +12,7 @@ Every command works directly on the local database. No server is needed. `--data
 | `greensite project create`, `list`, `delete`, `export`, `import` | Manage projects |
 | `greensite site add`, `list` | Manage sites |
 | `greensite boundary import`, `export` | GeoJSON boundaries |
+| `greensite climate import-epw`, `import-csv` | Climate series from a file |
 | `greensite evidence` | Register a source |
 | `greensite scenario` | Create a scenario from `NAME=VALUEUNIT` parameters |
 | `greensite add` | Add an observation, assumption, climate series, or decision from JSON |
@@ -44,6 +45,21 @@ uv run greensite compare SITE_ID SCENARIO_ID OTHER_SCENARIO_ID --criteria exampl
 uv run greensite report SITE_ID --output reports/generated/example.md
 uv run greensite project export PROJECT_ID --output reports/generated/example.json
 ```
+
+## Climate files
+
+```bash
+uv run greensite climate import-epw SITE_ID weather.epw --classification modelled --evidence EVIDENCE_ID --nominal-year 2027
+uv run greensite climate import-csv SITE_ID table.csv --time-column time --value-column T \
+  --name "Air temperature" --variable air_temperature --statistic mean --unit degC \
+  --measured-at "Station" --classification measured --evidence EVIDENCE_ID --utc-offset=+01:00
+```
+
+- **EPW:** hourly temperature, humidity, wind speed, and global horizontal irradiance, and daily mean temperatures for degree days. Precipitation is not read, because its period varies within a file.
+- **Typical years** join months of different years. They need a nominal year that only labels the hours, and they cannot be classified as measured. A file whose hours all state the same year and whose header does not say that it is typical cannot be recognized.
+- **CSV:** a header line, ISO 8601 times, and evenly spaced samples. Absent times become missing samples. A decimal comma works if the columns are separated by semicolons or tabs.
+- Values that are marked as missing stay missing. If one value is not valid, for example a humidity above 100 %, nothing from the file is stored.
+- Register the file as evidence first, with its license. The file itself is not kept; each series records its SHA-256.
 
 `boundary import --position-uncertainty 0.1` states the standard uncertainty of each coordinate in metres. Use it only if the source gives one.
 

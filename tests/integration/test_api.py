@@ -7,6 +7,7 @@ import pytest
 import sqlalchemy as sa
 from starlette.testclient import TestClient
 
+from tests.unit.test_climate_files import epw
 from wanger_greensite.bootstrap import Services
 from wanger_greensite.infrastructure.settings import Settings
 from wanger_greensite.interfaces import web
@@ -408,3 +409,75 @@ def test_demo_project_is_synthetic(client: TestClient) -> None:
     site = post(client, "/projects/demo", None)
     report = client.get(f"/api/v1/sites/{site['id']}/report").json()
     assert report["contains_synthetic_data"] is True
+
+
+def test_weather_file_gives_degree_days(client: TestClient, project_id: str, site_id: str) -> None:
+    source = {"source_name": "Synthetic", "evidence_type": "dataset", "synthetic": True}
+    evidence = post(client, f"/projects/{project_id}/evidence", source)["id"]
+    body = {"content": epw(), "classification": "synthetic", "evidence_ids": [evidence]}
+    stored = post(client, f"/sites/{site_id}/climate-files/epw", body)
+    assert [s["interval_minutes"] for s in stored] == [60, 1440, 60, 60, 60]
+    assert "SHA-256" in stored[0]["transformations"][0]["description"]
+    base = {"magnitude": 18, "unit": "degC"}
+    request = {"method_ids": ["climate-summary"], "heating_base": base}
+    run = post(client, f"/sites/{site_id}/analyses", request)
+    values = {
+        r["value"]["magnitude"]
+        for r in run["executions"][0]["results"]
+        if r["indicator"] == "heating_degree_days" and "magnitude" in r["value"]
+    }
+    # Daily means are 11.5 and 35.5 degC: 18 - 11.5 and nothing.
+    assert values == {6.5}
+
+    # One series that is not valid keeps the whole file out.
+    bad = body | {"content": epw(changes={0: {8: "105"}})}
+    answer = post(client, f"/sites/{site_id}/climate-files/epw", bad, 422)
+    assert "humidity" in answer["error"]["message"]
+    typical = body | {"content": epw(source="TMY3"), "classification": "measured"}
+    answer = post(client, f"/sites/{site_id}/climate-files/epw", typical, 422)
+    assert "typical year" in answer["error"]["message"]
+    assert client.get(f"/api/v1/sites/{site_id}/climate-series").json()["total"] == 5
+
+    table = {
+        "content": "time;T\n2026-01-01 00:00;1,5\n2026-01-03 00:00;2",
+        "time_column": "time",
+        "value_column": "T",
+        "utc_offset": "-03:30",
+        "name": "Synthetic table",
+        "variable": "air_temperature",
+        "statistic": "mean",
+        "unit": "degC",
+        "measurement_location": "Nowhere",
+        "classification": "synthetic",
+        "evidence_ids": [evidence],
+    }
+    (series,) = post(client, f"/sites/{site_id}/climate-files/csv", table)
+    assert (series["start"], series["values"]) == ("2026-01-01T00:00:00-03:30", [1.5, 2])
+
+
+def test_sun_paths(client: TestClient, project_id: str) -> None:
+    def paths(latitude: float, zone: str = "Europe/Berlin", year: int = 2026) -> Any:
+        place = {"latitude": latitude, "longitude": 9.0}
+        body = {"name": "Synthetic", "location": place, "time_zone": zone}
+        site = post(client, f"/projects/{project_id}/sites", body)["id"]
+        return client.get(f"/api/v1/sites/{site}/sun-paths", params={"year": year}).json()
+
+    march, june, december = paths(51.45)["days"]
+    assert [d["day"] for d in (march, june, december)] == ["2026-03-21", "2026-06-21", "2026-12-21"]
+    # Highest altitude is 90 - latitude + declination (23.44 degrees at the solstice).
+    for day, declination in ((june, 23.44), (december, -23.44)):
+        top = max(day["points"], key=lambda p: p["altitude"])
+        assert top["altitude"] == pytest.approx(90 - 51.45 + declination, abs=0.1)
+        assert top["azimuth"] == pytest.approx(180, abs=3)
+    # Close to the equinox the sun rises almost in the east and sets almost in the west.
+    assert march["points"][0]["azimuth"] == pytest.approx(90, abs=3)
+    assert march["points"][-1]["azimuth"] == pytest.approx(270, abs=3)
+    # 21 June 2026 is in summer time.
+    assert june["points"][0]["time"].endswith("+02:00")
+    north = paths(75)["days"]
+    assert len(north[1]["points"]) == 145 and north[2]["points"] == []
+
+    empty = post(client, f"/projects/{project_id}/sites", {"name": "Synthetic"})["id"]
+    answer = client.get(f"/api/v1/sites/{empty}/sun-paths", params={"year": 2026})
+    assert answer.status_code == 422
+    assert answer.json()["error"]["code"] == "missing_location"

@@ -24,6 +24,9 @@ Paths start with `/api/v1`. A change that breaks clients needs a new path versio
 | POST, GET | `/sites/{site_id}/assumptions` | Register, list |
 | POST | `/assumptions/{assumption_id}/review` | Record a review |
 | POST, GET | `/sites/{site_id}/climate-series` | Register, list |
+| POST | `/sites/{site_id}/climate-files/epw` | Store the series of an EnergyPlus weather file |
+| POST | `/sites/{site_id}/climate-files/csv` | Store one column of a table |
+| GET | `/sites/{site_id}/sun-paths` | Path of the sun on three days of a `year`, for a diagram |
 | GET | `/analysis-methods` | Methods with their inputs, conditions, and limits |
 | POST, GET | `/sites/{site_id}/analyses` | Run, list |
 | GET | `/sites/{site_id}/analysis-history` | Every execution and whether it is still valid |

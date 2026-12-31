@@ -34,6 +34,7 @@ The first milestone is not a full BIM authoring tool, structural design system, 
 
 - **Records:** projects, sites, boundary revisions, evidence, observations, assumptions, climate series, scenarios, and decisions.
 - **Boundaries:** GeoJSON import and export, geometry checks, explicit CRS handling, and geodesic area and perimeter.
+- **Climate files:** import of EnergyPlus weather files (EPW) and CSV tables.
 - **Analysis:** eight deterministic methods for site geometry, boundary orientation, solar geometry, supplied climate series, and simple massing. See `docs/ANALYSIS_METHODS.md`.
 - **Comparison:** scenarios side by side, using only current and compatible results, with optional scores from weights you state and a check of how much the weights matter.
 - **History:** every execution stays on record and is shown as current, stale, or superseded.

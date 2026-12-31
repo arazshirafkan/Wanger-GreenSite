@@ -1,10 +1,13 @@
 """Request schemas. Unknown fields are rejected so that typing errors surface."""
 
-from datetime import date, datetime
+import hashlib
+from datetime import date, datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from wanger_greensite import __version__
+from wanger_greensite.adapters.climate_files import EPW_VARIABLES, read_csv_samples, read_epw
 from wanger_greensite.adapters.geojson import parse_geojson
 from wanger_greensite.domain.entities import (
     ClimateVariable,
@@ -18,7 +21,7 @@ from wanger_greensite.domain.entities import (
     ScenarioParameter,
     TransformationStep,
 )
-from wanger_greensite.domain.errors import CrsError
+from wanger_greensite.domain.errors import CrsError, InvalidValueError
 from wanger_greensite.domain.geometry import (
     BoundaryGeometry,
     CoordinateReference,
@@ -203,6 +206,104 @@ class ClimateSeriesCreate(RequestModel):
     )
     quality_notes: str | None = Field(None, max_length=4000)
     transformations: tuple[TransformationStep, ...] = Field((), max_length=100)
+
+
+class ClimateFile(RequestModel):
+    content: str = Field(description="The text of the file. GreenSite does not keep the file.")
+    classification: Classification
+    evidence_ids: tuple[str, ...] = Field(min_length=1, max_length=100)
+    quality_notes: str | None = Field(None, max_length=4000)
+
+    def step(self, text: str) -> TransformationStep:
+        digest = hashlib.sha256(self.content.encode()).hexdigest()
+        return TransformationStep(
+            f"{text}. SHA-256 of the file as UTF-8 text: {digest}",
+            software=f"wanger-greensite {__version__}",
+        )
+
+
+class EpwImport(ClimateFile):
+    variables: tuple[ClimateVariable, ...] = Field(EPW_VARIABLES, min_length=1, max_length=5)
+    daily_means: bool = Field(
+        True, description="Also store daily mean temperatures, which degree days need."
+    )
+    nominal_year: int | None = Field(
+        None, ge=1901, le=2098, description="Labels the hours of a typical year."
+    )
+
+    def records(self) -> list[dict[str, Any]]:
+        file = read_epw(
+            self.content,
+            self.variables,
+            daily_means=self.daily_means,
+            nominal_year=self.nominal_year,
+        )
+        direct = (Classification.MEASURED, Classification.OBSERVED)
+        if file.typical_year and self.classification in direct:
+            raise InvalidValueError(
+                "A typical year is composed from several years, so it is not a measurement "
+                "of the stated period.",
+                hint="Classify it as modelled or estimated.",
+            )
+        return [
+            {
+                "name": f"{series.name}, {file.place}"[:200],
+                "variable": series.variable,
+                "statistic": series.statistic,
+                "unit": series.unit,
+                "start": series.start,
+                "interval_minutes": series.interval_minutes,
+                "values": series.values,
+                "classification": self.classification,
+                "evidence_ids": self.evidence_ids,
+                "measurement_location": file.place,
+                "measurement_point": file.point,
+                "aggregation_method": series.note,
+                "quality_notes": self.quality_notes,
+                "transformations": (
+                    self.step(f"Read from an EPW file. Source stated there: {file.source}"),
+                ),
+            }
+            for series in file.series
+        ]
+
+
+class CsvImport(ClimateFile):
+    time_column: str
+    value_column: str
+    utc_offset: str | None = Field(
+        None, pattern=r"^[+-](0\d|1[0-4]):[0-5]\d$", description="If the times state none."
+    )
+    name: str
+    variable: ClimateVariable
+    statistic: SampleStatistic
+    unit: Unit
+    measurement_location: str
+    measurement_point: GeographicPoint | None = Field(None, description="WGS 84.")
+    measurement_height: Quantity | None = Field(None, description="Above ground.")
+    aggregation_method: str | None = Field(None, max_length=1000)
+    uncertainty: Uncertainty = UncertaintyNotStated()
+
+    def records(self) -> list[dict[str, Any]]:
+        zone = None
+        if self.utc_offset:
+            offset = datetime.strptime(self.utc_offset, "%z").utcoffset()
+            assert offset is not None
+            zone = timezone(offset)
+        samples = read_csv_samples(self.content, self.time_column, self.value_column, zone)
+        text = f"Read column '{self.value_column}' of a CSV file"
+        if samples.added_gaps:
+            text += f". {samples.added_gaps} absent times became missing samples"
+        source = {"content", "time_column", "value_column", "utc_offset"}
+        return [
+            {
+                **{k: v for k, v in self.fields().items() if k not in source},
+                "start": samples.start,
+                "interval_minutes": samples.interval_minutes,
+                "values": samples.values,
+                "transformations": (self.step(text),),
+            }
+        ]
 
 
 class ScenarioCreate(RequestModel):

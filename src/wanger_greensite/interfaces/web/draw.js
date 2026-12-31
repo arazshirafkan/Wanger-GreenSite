@@ -138,3 +138,81 @@ export function climateChart(series) {
   });
   return box;
 }
+
+/** Place a direction on the diagram: the horizon is the outer circle, the zenith its centre. */
+export function onSky(azimuth, altitude, centre, radius) {
+  const angle = (azimuth * Math.PI) / 180;
+  const distance = (radius * (90 - altitude)) / 90;
+  return [centre + distance * Math.sin(angle), centre - distance * Math.cos(angle)];
+}
+
+/** The sun as seen from the site, with north at the top like on the plan. */
+export function sunDiagram(paths) {
+  const [size, centre, radius] = [360, 180, 150];
+  const day = (d) => moment(`${d.day}T00:00Z`).split(",")[0];
+  const sky = (p) => onSky(p.azimuth, p.altitude, centre, radius);
+  const parts = [0, 30, 60].map((altitude) => {
+    const r = (radius * (90 - altitude)) / 90;
+    return [s("circle", { class: "axis", cx: centre, cy: centre, r }),
+      altitude ? s("text", { x: centre + 4, y: centre - r - 3 }, `${altitude}°`) : null];
+  });
+  for (const [name, azimuth] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) {
+    const [x, y] = onSky(azimuth, -10, centre, radius);
+    const [x2, y2] = onSky(azimuth, 0, centre, radius);
+    parts.push(s("line", { class: "axis", x1: centre, y1: centre, x2, y2 }),
+      s("text", { x, y: y + 4, "text-anchor": "middle" }, name));
+  }
+  const all = [];
+  const names = [];
+  paths.days.forEach((d, index) => {
+    if (!d.points.length) return;
+    const css = `d${index + 1}`;
+    // A gap means that the sun was below the horizon in between.
+    let previous = null;
+    const path = d.points.map((p) => {
+      const time = Date.parse(p.time);
+      const move = previous === null || time - previous > 11 * 60000;
+      previous = time;
+      return (move ? "M" : "L") + sky(p).map((v) => v.toFixed(1)).join(" ");
+    }).join("");
+    parts.push(s("path", { class: `path ${css}`, d: path }));
+    for (const p of d.points) {
+      all.push([...sky(p), p]);
+      if (p.time.slice(14, 16) === "00") {
+        const [cx, cy] = sky(p);
+        parts.push(s("circle", { class: `hour ${css}`, cx, cy, r: 3 }));
+      }
+    }
+    const top = d.points.reduce((a, b) => (b.altitude > a.altitude ? b : a));
+    const [x, y] = sky(top);
+    names.push(s("text", { class: "name", x, y: y - 12, "text-anchor": "middle" }, day(d)));
+  });
+  const mark = s("circle", { class: "dot", r: 6, visibility: "hidden" });
+  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, role: "img",
+    "aria-label": "Path of the sun across the sky. The table below lists the hours." }, parts, names, mark);
+  const tip = h("div", { class: "tip", hidden: true });
+  const box = h("div", { class: "chart sun" }, svg, tip);
+  svg.addEventListener("pointermove", (event) => {
+    if (!all.length) return;
+    const area = svg.getBoundingClientRect();
+    const [x, y] = [((event.clientX - area.left) / area.width) * size,
+      ((event.clientY - area.top) / area.height) * size];
+    const near = all.reduce((a, b) =>
+      (Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a));
+    mark.setAttribute("cx", near[0]);
+    mark.setAttribute("cy", near[1]);
+    mark.setAttribute("visibility", "visible");
+    tip.hidden = false;
+    tip.textContent = `${moment(near[2].time)}: ${Math.round(near[2].altitude)}° high, ` +
+      `${Math.round(near[2].azimuth)}° from north`;
+  });
+  svg.addEventListener("pointerleave", () => {
+    mark.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  });
+  const legend = h("p", { class: "row small" }, paths.days.map((d, index) => h("span", { class: "row" },
+    s("svg", { class: "key sun", viewBox: "0 0 22 10", "aria-hidden": "true" },
+      s("path", { class: `path d${index + 1}`, d: "M1 5H21" })),
+    d.points.length ? day(d) : `${day(d)}: the sun does not rise`)));
+  return h("div", { class: "tight" }, legend, box);
+}

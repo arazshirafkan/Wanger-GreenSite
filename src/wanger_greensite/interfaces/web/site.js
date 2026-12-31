@@ -4,7 +4,7 @@ import { all, choices, get, getText, patch, post } from "./api.js";
 import { boundaryInput, readSamples } from "./boundary.js";
 import { button, degrees, download, facts, fileName, h, invalidBanner, moment, notify, number, problem, quantity,
   shown, syntheticBanner, table, tag, uncertainty, unit, words } from "./dom.js";
-import { climateChart, plan, polygonsOf, sampleTime } from "./draw.js";
+import { climateChart, plan, polygonsOf, sampleTime, sunDiagram } from "./draw.js";
 import { evidenceField, form, saveChanges, section, standard } from "./forms.js";
 import { renderMarkdown } from "./markdown.js";
 
@@ -206,6 +206,8 @@ async function boundary(c) {
 
 // Data
 
+const CLIMATE_UNITS = ["degC", "degF", "K", "%", "m/s", "km/h", "W/m2", "mm", "m"].map((u) => [u, unit(u)]);
+
 async function data(c) {
   const [observations, climate, assumptions, properties, classes, units, confidence, impact, variables,
     statistics] = await Promise.all([
@@ -249,7 +251,7 @@ async function data(c) {
     { name: "variable", label: "Variable", type: "choice", required: true, options: variables },
     { name: "statistic", label: "Each sample is", type: "choice", required: true, options: statistics },
     { name: "unit", label: "Unit", type: "choice", required: true,
-      options: ["degC", "degF", "K", "%", "m/s", "km/h", "W/m2", "mm", "m"].map((u) => [u, unit(u)]) },
+      options: CLIMATE_UNITS },
     { name: "start", label: "Start of the first sample", type: "datetime-local", required: true },
     { name: "offset", label: "UTC offset of the start", value: "+00:00", required: true,
       help: "Such as +01:00. Climate data normally keeps one offset all year." },
@@ -268,6 +270,33 @@ async function data(c) {
     return post_("climate-series", "Climate series added.")(
       { ...rest, start: time + offset, values: readSamples(values) });
   });
+  const needText = async (file) => {
+    if (!file) throw Object.assign(new Error("Choose a file."), { fields: [] });
+    return file.text();
+  };
+  const weather = form([
+    { name: "file", label: "Weather file (EPW)", type: "file", accept: ".epw" },
+    { ...classification, help: "A typical year (TMY) is modelled or estimated, not measured." },
+    { name: "nominal_year", label: "Nominal year", type: "number",
+      help: "Only for a typical year. It labels the hours; choose one that is not a leap year." },
+    evidenceField(c.evidence),
+  ], "Import weather file", async ({ file, ...values }) =>
+    post_("climate-files/epw", "Weather file imported.")({ ...values, content: await needText(file) }));
+  const tableFile = form([
+    { name: "file", label: "Table (CSV)", type: "file", accept: ".csv,.txt,.tsv" },
+    { name: "time_column", label: "Column with the times", required: true,
+      help: "The name in the header line. Times look like 2026-01-31T14:00." },
+    { name: "value_column", label: "Column with the samples", required: true },
+    { name: "utc_offset", label: "UTC offset of the times", example: "+01:00",
+      help: "Only if the times in the file state none." },
+    { name: "name", label: "Name", required: true },
+    { name: "variable", label: "Variable", type: "choice", required: true, options: variables },
+    { name: "statistic", label: "Each sample is", type: "choice", required: true, options: statistics },
+    { name: "unit", label: "Unit", type: "choice", required: true, options: CLIMATE_UNITS },
+    { name: "measurement_location", label: "Where it was measured", required: true },
+    classification, evidenceField(c.evidence),
+  ], "Import table", async ({ file, ...values }) =>
+    post_("climate-files/csv", "Table imported.")({ ...values, content: await needText(file) }));
   return [
     invalidBanner([...observations.invalid, ...climate.invalid, ...assumptions.invalid]),
     h("div", { class: "tight" }, h("h2", {}, "Observations"),
@@ -287,7 +316,9 @@ async function data(c) {
     h("h2", {}, "Climate"),
     climate.items.map((series) => climateSeries(c, series)),
     climate.items.length ? null : h("p", { class: "soft" }, "No climate series yet."),
-    section("Add a climate series", measure),
+    section("Import a weather file (EPW)", weather),
+    section("Import a table (CSV)", tableFile),
+    section("Type a climate series", measure),
   ];
 }
 
@@ -499,11 +530,38 @@ async function analysis(c) {
       h("li", { class: "head" },
         h("a", { href: `#/site/${c.id}/analysis/${x.run_id}`, "aria-current": x.run_id === id ? "true" : null },
           moment(x.executed_at)), h("span", {}, names.get(x.scenario_id) ?? "Site only"))))) : null,
+    await sunSection(c),
     section("About the methods", h("div", { class: "stack" }, methods.map((m) => h("div", { class: "tight" },
       h("h3", {}, `${m.name} ${m.version}`), h("p", {}, m.description),
       facts([["Needs", m.required_inputs.map(words).join(", ")], ["Applies to", m.applicability],
         ["Checked", `${words(m.validation_status)}. ${m.validation_note}`]]))))),
   ];
+}
+
+async function sunSection(c) {
+  let paths;
+  try {
+    paths = await get(`${c.base}/sun-paths?year=${new Date().getFullYear()}`);
+  } catch (error) {
+    if (error.code !== "missing_location") throw error;
+    return null; // The overview already asks for the location.
+  }
+  const clock = (p) => p.time.slice(11, 16);
+  const hours = [...new Set(paths.days.flatMap((d) => d.points.map(clock)))]
+    .filter((t) => t.endsWith(":00")).sort();
+  return h("section", { class: "stack" },
+    h("div", { class: "tight" }, h("h2", {}, "Sun paths"),
+      h("p", { class: "soft" }, `Direction and height of the sun, with a dot at each full hour in ${paths.time_zone}. ` +
+        "The outer circle is the horizon. Terrain, buildings, and clouds are not included. " +
+        "The path of 21 September is close to that of 21 March."),
+      paths.classification === "synthetic" ? h("div", {}, tag("synthetic")) : null),
+    sunDiagram(paths),
+    h("details", {}, h("summary", {}, "Hours as a table"),
+      table(["Time", ...paths.days.map((d) => d.day)], hours.map((time) => [time,
+        ...paths.days.map((d) => {
+          const p = d.points.find((x) => clock(x) === time);
+          return p ? `${p.altitude.toFixed(1)}° high, ${p.azimuth.toFixed(1)}° from north` : "Below the horizon";
+        })]), "Sun position at each hour")));
 }
 
 function oneRun(c, run, titles, names, validity) {

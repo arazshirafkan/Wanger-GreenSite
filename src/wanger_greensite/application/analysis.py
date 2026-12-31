@@ -5,9 +5,11 @@ import json
 import logging
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 from wanger_greensite.analysis.contracts import AnalysisEngine, AnalysisInputs, IndicatorOutput
+from wanger_greensite.analysis.solar import MAX_ANGLE_ERROR_DEG, sun_path
 from wanger_greensite.application.context import (
     Context,
     Page,
@@ -30,6 +32,9 @@ from wanger_greensite.domain.analysis import (
     InputReference,
     MethodExecution,
     RunStatus,
+    SunPathDay,
+    SunPathPoint,
+    SunPaths,
     combine_status,
 )
 from wanger_greensite.domain.entities import InvalidRecord, ScenarioParameterName
@@ -42,8 +47,10 @@ from wanger_greensite.domain.quality import (
     classify_derived,
 )
 from wanger_greensite.domain.quantities import (
+    Quantity,
     UncertaintyNotPropagated,
     UncertaintyNotStated,
+    Unit,
     Unknown,
     UnknownReason,
 )
@@ -153,6 +160,44 @@ class AnalysisService:
         """Return every execution of a site and whether its results are still valid."""
         with self.context.unit_of_work() as uow:
             return load_snapshot(uow, site_id, self.methods()).history.states
+
+    def sun_paths(self, site_id: str, year: int) -> SunPaths:
+        """Return the path of the sun on three days of a year, for a diagram."""
+        with self.context.unit_of_work() as uow:
+            site = uow.sites.get(site_id)
+            boundary, _ = newest_boundary(uow, site_id)
+        inputs = AnalysisInputs(site, boundary, None, (), AnalysisParameters())
+        location = inputs.location
+        if location is None:
+            raise InvalidValueError(
+                "The location of the site is not known.",
+                code="missing_location",
+                hint=_MISSING_TEXT[InputName.LOCATION],
+            )
+        source = inputs.location_source
+        zone = ZoneInfo(site.time_zone) if site.time_zone else UTC
+        used = boundary if source is InputKind.BOUNDARY else None
+        return SunPaths(
+            site_id=site_id,
+            location=location,
+            location_source=source,
+            classification=used.classification if used else site.location_classification,
+            time_zone=site.time_zone or "UTC",
+            max_angle_error=Quantity(MAX_ANGLE_ERROR_DEG, Unit.DEGREE),
+            days=tuple(
+                SunPathDay(
+                    day,
+                    tuple(
+                        SunPathPoint(time, position.altitude, position.azimuth)
+                        for time, position in sun_path(
+                            location.latitude, location.longitude, day, zone
+                        )
+                        if position.azimuth is not None and position.altitude > 0
+                    ),
+                )
+                for day in (date(year, month, 21) for month in (3, 6, 12))
+            ),
+        )
 
     def get(self, run_id: str) -> AnalysisRun:
         with self.context.unit_of_work() as uow:

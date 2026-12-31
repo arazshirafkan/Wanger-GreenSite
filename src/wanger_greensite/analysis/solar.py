@@ -101,6 +101,20 @@ def sun_position(latitude: float, longitude: float, instant: datetime) -> SunPos
     return _position(latitude, longitude, utc)
 
 
+def sun_path(
+    latitude: float, longitude: float, day: date, zone: tzinfo, step_minutes: int = 10
+) -> list[tuple[datetime, SunPosition]]:
+    """Return positions through one local civil day, at even steps of elapsed time."""
+    _require_supported(day.year)
+    begin, end = (
+        datetime(d.year, d.month, d.day, tzinfo=zone).astimezone(UTC)
+        for d in (day, day + timedelta(days=1))
+    )
+    count = (end - begin) // timedelta(minutes=step_minutes)
+    times = [begin + timedelta(minutes=step_minutes * n) for n in range(count + 1)]
+    return [(t.astimezone(zone), _position(latitude, longitude, t)) for t in times]
+
+
 def _position(latitude: float, longitude: float, utc: datetime) -> SunPosition:
     sun = sun_coordinates(utc)
     minutes = utc.hour * 60 + utc.minute + (utc.second + utc.microsecond / 1e6) / 60

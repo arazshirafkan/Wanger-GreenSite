@@ -248,6 +248,56 @@ def _export_boundary(s: Any, o: Options) -> None:
     _write(o.output, json.dumps(feature, indent=2), force=o.force)
 
 
+def _read_text(path: Path) -> str:
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Older weather files use this encoding. It affects names of places only.
+        return data.decode("latin-1")
+
+
+def _import_climate(s: Any, o: Options, body: Any) -> object:
+    stored = s.sites.register_climate_set(o.site_id, body.records())
+    return _brief(stored, "id", "name", "start", "interval_minutes", "classification")
+
+
+def _import_epw(s: Any, o: Options) -> object:
+    from wanger_greensite.interfaces.schemas import EpwImport
+
+    values = {
+        "content": _read_text(o.file),
+        "classification": o.classification,
+        "evidence_ids": o.evidence,
+        "daily_means": o.daily_means,
+        "nominal_year": o.nominal_year,
+    }
+    if o.variable:
+        values["variables"] = o.variable
+    return _import_climate(s, o, EpwImport.model_validate(values))
+
+
+def _import_csv(s: Any, o: Options) -> object:
+    from wanger_greensite.interfaces.schemas import CsvImport
+
+    body = CsvImport.model_validate(
+        {
+            "content": _read_text(o.file),
+            "classification": o.classification,
+            "evidence_ids": o.evidence,
+            "time_column": o.time_column,
+            "value_column": o.value_column,
+            "utc_offset": o.utc_offset,
+            "name": o.name,
+            "variable": o.variable,
+            "statistic": o.statistic,
+            "unit": o.unit,
+            "measurement_location": o.measured_at,
+        }
+    )
+    return _import_climate(s, o, body)
+
+
 def _add_evidence(s: Any, o: Options) -> object:
     from wanger_greensite.interfaces.schemas import EvidenceCreate
 
@@ -447,6 +497,35 @@ def _parser() -> argparse.ArgumentParser:
         "--accept-accuracy", type=float, metavar="METRES", help="allow a less accurate operation"
     )
     output(save)
+
+    climate = group("climate", "import climate series from a file")
+    epw = add(climate, "import-epw", "import an EnergyPlus weather file", _import_epw, "site_id")
+    epw.add_argument("file", type=Path)
+    epw.add_argument("--variable", action="append", help="may be repeated; default: all four")
+    epw.add_argument("--nominal-year", type=int, help="labels the hours of a typical year")
+    epw.add_argument(
+        "--daily-means",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="also store daily mean temperatures, which degree days need",
+    )
+    sourced(epw)
+    table = add(climate, "import-csv", "import one column of a table", _import_csv, "site_id")
+    table.add_argument("file", type=Path)
+    for option, text in (
+        ("--time-column", "name of the column with ISO 8601 times"),
+        ("--value-column", "name of the column with the samples"),
+        ("--name", "name of the new series"),
+        ("--variable", "for example air_temperature"),
+        ("--statistic", "instantaneous, mean, or total"),
+        ("--unit", "for example degC"),
+        ("--measured-at", "where the values were measured"),
+    ):
+        table.add_argument(option, required=True, help=text)
+    table.add_argument(
+        "--utc-offset", help="if the times state none, for example --utc-offset=+01:00"
+    )
+    sourced(table)
 
     evidence = add(groups, "evidence", "register a source of information", _add_evidence)
     evidence.add_argument("project_id")
