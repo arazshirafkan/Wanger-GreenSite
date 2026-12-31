@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from wanger_greensite.domain.analysis import AnalysisMethod, AnalysisRun, ExecutionState
+from wanger_greensite.domain.climate_files import ClimateImport, SourceFile
 from wanger_greensite.domain.comparison import (
     DataAssessment,
     DecisionSupport,
@@ -83,6 +84,7 @@ class SiteReport:
     observations: tuple[Observation, ...]
     assumptions: tuple[Assumption, ...]
     climate_series: tuple[ClimateSeriesSummary, ...]
+    climate_imports: tuple[ClimateImport, ...]
     scenarios: tuple[Scenario, ...]
     data_assessment: DataAssessment
     methods: tuple[AnalysisMethod, ...]
@@ -104,6 +106,7 @@ class SiteExport:
     observations: tuple[Observation, ...]
     assumptions: tuple[Assumption, ...]
     climate_series: tuple[ClimateSeries, ...]
+    climate_imports: tuple[ClimateImport, ...]
     scenarios: tuple[Scenario, ...]
     analysis_runs: tuple[AnalysisRun, ...]
 
@@ -120,6 +123,7 @@ class ProjectExport:
     evidence: tuple[Evidence, ...]
     decisions: tuple[DecisionRecord, ...]
     sites: tuple[SiteExport, ...]
+    source_files: tuple[SourceFile, ...]
     # Earlier values of edited records.
     changes: tuple[RecordChange, ...]
     # Records that break a rule of their type, with their stored content.

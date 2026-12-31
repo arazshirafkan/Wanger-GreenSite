@@ -1,5 +1,6 @@
 """Request schemas. Unknown fields are rejected so that typing errors surface."""
 
+import base64
 import hashlib
 from datetime import date, datetime, timezone
 from typing import Annotated, Any
@@ -14,8 +15,15 @@ from pydantic import (
 )
 
 from wanger_greensite import __version__
-from wanger_greensite.adapters.climate_files import EPW_VARIABLES, read_csv_samples, read_epw
+from wanger_greensite.adapters.climate_files import (
+    EPW_VARIABLES,
+    decode_text,
+    read_csv_samples,
+    read_epw,
+)
 from wanger_greensite.adapters.geojson import parse_geojson
+from wanger_greensite.application.climate_import import ReadFile
+from wanger_greensite.domain.climate_files import FileFormat, FindingCode, ImportFinding
 from wanger_greensite.domain.entities import (
     ClimateVariable,
     EvidenceType,
@@ -168,6 +176,9 @@ class EvidenceCreate(RequestModel):
     transformations: tuple[TransformationStep, ...] = Field((), max_length=100)
     file: FileMetadata | None = None
     supersedes_id: str | None = None
+    dataset_version: str | None = Field(
+        None, max_length=200, description="Edition or release, as the provider names it."
+    )
 
 
 class ObservationCreate(RequestModel):
@@ -221,23 +232,54 @@ class ClimateSeriesCreate(RequestModel):
     synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
 
+SOFTWARE = f"wanger-greensite {__version__}"
+
+
+def _encoding_finding(encoding: str) -> tuple[ImportFinding, ...]:
+    if encoding == "UTF-8":
+        return ()
+    text = f"The file is not UTF-8. It was read as {encoding}, which affects names of places only."
+    return (ImportFinding(FindingCode.LEGACY_ENCODING, text),)
+
+
 class ClimateFile(RequestModel):
-    content: str = Field(description="The text of the file. GreenSite does not keep the file.")
+    """A climate file and how its content is known. The original is stored with the project."""
+
+    content: str | None = Field(None, description="The text of the file.")
+    content_base64: str | None = Field(
+        None, description="The exact bytes of the file. Use this or the text, not both."
+    )
+    file_name: str | None = Field(None, max_length=255, pattern=r"^[^/\\\x00-\x1f]+$")
+    allow_repeated: bool = Field(
+        False, description="Store series again that the site already has with the same samples."
+    )
     classification: Classification
     evidence_ids: tuple[str, ...] = Field(min_length=1, max_length=100)
     quality_notes: str | None = Field(None, max_length=4000)
     synthetic: bool = Field(False, description=SYNTHETIC_HELP)
 
-    def step(self, text: str) -> TransformationStep:
-        digest = hashlib.sha256(self.content.encode()).hexdigest()
-        return TransformationStep(
-            f"{text}. SHA-256 of the file as UTF-8 text: {digest}",
-            software=f"wanger-greensite {__version__}",
-        )
+    def data(self) -> bytes:
+        if (self.content is None) == (self.content_base64 is None):
+            raise InvalidValueError("State the file either as text or as Base64.")
+        if self.content is not None:
+            return self.content.encode()
+        assert self.content_base64 is not None
+        try:
+            return base64.b64decode(self.content_base64, validate=True)
+        except ValueError as error:
+            raise InvalidValueError("The file is not valid Base64.") from error
+
+    def step(self, text: str, data: bytes) -> TransformationStep:
+        digest = hashlib.sha256(data).hexdigest()
+        return TransformationStep(f"{text}. SHA-256 of the file: {digest}", software=SOFTWARE)
+
+    def options(self, *names: str) -> tuple[str, ...]:
+        """Describe the choices that a repeated import needs."""
+        return tuple(f"{n}={getattr(self, n)}" for n in names if getattr(self, n) is not None)
 
 
 class EpwImport(ClimateFile):
-    variables: tuple[ClimateVariable, ...] = Field(EPW_VARIABLES, min_length=1, max_length=5)
+    variables: tuple[ClimateVariable, ...] = Field(EPW_VARIABLES, min_length=1, max_length=9)
     daily_means: bool = Field(
         True, description="Also store daily mean temperatures, which degree days need."
     )
@@ -245,9 +287,11 @@ class EpwImport(ClimateFile):
         None, ge=1901, le=2098, description="Labels the hours of a typical year."
     )
 
-    def records(self) -> list[dict[str, Any]]:
+    def read(self) -> ReadFile:
+        data = self.data()
+        text, encoding = decode_text(data)
         file = read_epw(
-            self.content,
+            text,
             self.variables,
             daily_means=self.daily_means,
             nominal_year=self.nominal_year,
@@ -259,7 +303,8 @@ class EpwImport(ClimateFile):
                 "of the stated period.",
                 hint="Classify it as modelled or estimated.",
             )
-        return [
+        origin = self.step(f"Read from an EPW file. Source stated there: {file.source}", data)
+        records = tuple(
             {
                 "name": f"{series.name}, {file.place}"[:200],
                 "variable": series.variable,
@@ -275,12 +320,25 @@ class EpwImport(ClimateFile):
                 "aggregation_method": series.note,
                 "quality_notes": self.quality_notes,
                 "synthetic": self.synthetic,
-                "transformations": (
-                    self.step(f"Read from an EPW file. Source stated there: {file.source}"),
-                ),
+                "transformations": (origin,),
             }
             for series in file.series
-        ]
+        )
+        return ReadFile(
+            data=data,
+            format=FileFormat.EPW,
+            encoding=encoding,
+            software=SOFTWARE,
+            rows_read=file.rows_read,
+            series=records,
+            columns=tuple(series.column for series in file.series),
+            findings=(*file.findings, *_encoding_finding(encoding)),
+            options=(
+                f"variables={','.join(self.variables)}",
+                *self.options("daily_means", "nominal_year"),
+            ),
+            file_name=self.file_name,
+        )
 
 
 class CsvImport(ClimateFile):
@@ -299,26 +357,44 @@ class CsvImport(ClimateFile):
     aggregation_method: str | None = Field(None, max_length=1000)
     uncertainty: Uncertainty = UncertaintyNotStated()
 
-    def records(self) -> list[dict[str, Any]]:
+    def read(self) -> ReadFile:
+        data = self.data()
+        content, encoding = decode_text(data)
         zone = None
         if self.utc_offset:
             offset = datetime.strptime(self.utc_offset, "%z").utcoffset()
             assert offset is not None
             zone = timezone(offset)
-        samples = read_csv_samples(self.content, self.time_column, self.value_column, zone)
+        samples = read_csv_samples(content, self.time_column, self.value_column, zone)
         text = f"Read column '{self.value_column}' of a CSV file"
+        findings = _encoding_finding(encoding)
         if samples.added_gaps:
             text += f". {samples.added_gaps} absent times became missing samples"
-        source = {"content", "time_column", "value_column", "utc_offset"}
-        return [
-            {
-                **{k: v for k, v in self.fields().items() if k not in source},
-                "start": samples.start,
-                "interval_minutes": samples.interval_minutes,
-                "values": samples.values,
-                "transformations": (self.step(text),),
-            }
-        ]
+            note = (
+                f"{samples.added_gaps} times are absent in the file. They became missing samples."
+            )
+            findings += (ImportFinding(FindingCode.ABSENT_TIMES, note),)
+        source = {*ClimateFile.model_fields, "time_column", "value_column", "utc_offset"}
+        kept = {"classification", "evidence_ids", "quality_notes", "synthetic"}
+        record = {
+            **{k: v for k, v in self.fields().items() if k not in source - kept},
+            "start": samples.start,
+            "interval_minutes": samples.interval_minutes,
+            "values": samples.values,
+            "transformations": (self.step(text, data),),
+        }
+        return ReadFile(
+            data=data,
+            format=FileFormat.CSV,
+            encoding=encoding,
+            software=SOFTWARE,
+            rows_read=samples.rows_read,
+            series=(record,),
+            columns=(self.value_column,),
+            findings=findings,
+            options=self.options("time_column", "value_column", "utc_offset"),
+            file_name=self.file_name,
+        )
 
 
 class ScenarioCreate(RequestModel):

@@ -84,8 +84,10 @@ def upgrade_export(document: Any) -> Any:
             for name in ("boundaries", "observations", "climate_series"):
                 for record in site[name]:
                     split_label(record)
+            site["climate_imports"] = []
             for run in site["analysis_runs"]:
                 split_run(run)
+        new["source_files"] = []
         for change in new["changes"]:
             split_change(change)
     except (KeyError, TypeError, AttributeError) as error:

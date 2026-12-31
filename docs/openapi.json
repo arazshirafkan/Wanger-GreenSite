@@ -1056,6 +1056,190 @@
     "title": "Classification",
     "type": "string"
    },
+   "ClimateImport": {
+    "description": "The audit record of one import. It is never changed.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "encoding": {
+      "title": "Encoding",
+      "type": "string"
+     },
+     "file_id": {
+      "title": "File Id",
+      "type": "string"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/ImportFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "format": {
+      "$ref": "#/components/schemas/FileFormat"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "options": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "rows_read": {
+      "title": "Rows Read",
+      "type": "integer"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/ImportedSeries"
+      },
+      "title": "Series",
+      "type": "array"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "site_id": {
+      "title": "Site Id",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "software": {
+      "title": "Software",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site_id",
+     "file_id",
+     "sha256",
+     "size_bytes",
+     "format",
+     "encoding",
+     "software",
+     "created_at",
+     "rows_read",
+     "series",
+     "findings"
+    ],
+    "title": "ClimateImport",
+    "type": "object"
+   },
+   "ClimateImportView": {
+    "description": "The record of an import. The file itself has its own address.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "encoding": {
+      "title": "Encoding",
+      "type": "string"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/ImportFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "format": {
+      "$ref": "#/components/schemas/FileFormat"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "rows_read": {
+      "title": "Rows Read",
+      "type": "integer"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/ImportedSeries"
+      },
+      "title": "Series",
+      "type": "array"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "site_id": {
+      "title": "Site Id",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "software": {
+      "title": "Software",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site_id",
+     "file_name",
+     "format",
+     "encoding",
+     "sha256",
+     "size_bytes",
+     "software",
+     "options",
+     "rows_read",
+     "series",
+     "findings",
+     "created_at"
+    ],
+    "title": "ClimateImportView",
+    "type": "object"
+   },
    "ClimateSeries": {
     "description": "A regular series. ``None`` marks a missing sample at its position.",
     "properties": {
@@ -1642,7 +1826,11 @@
      "relative_humidity",
      "wind_speed",
      "solar_irradiance",
-     "precipitation"
+     "precipitation",
+     "wind_direction",
+     "dew_point_temperature",
+     "direct_normal_irradiance",
+     "diffuse_horizontal_irradiance"
     ],
     "title": "ClimateVariable",
     "type": "string"
@@ -1987,13 +2175,38 @@
       ],
       "title": "Aggregation Method"
      },
+     "allow_repeated": {
+      "default": false,
+      "description": "Store series again that the site already has with the same samples.",
+      "title": "Allow Repeated",
+      "type": "boolean"
+     },
      "classification": {
       "$ref": "#/components/schemas/Classification"
      },
      "content": {
-      "description": "The text of the file. GreenSite does not keep the file.",
-      "title": "Content",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The text of the file.",
+      "title": "Content"
+     },
+     "content_base64": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The exact bytes of the file. Use this or the text, not both.",
+      "title": "Content Base64"
      },
      "evidence_ids": {
       "items": {
@@ -2003,6 +2216,19 @@
       "minItems": 1,
       "title": "Evidence Ids",
       "type": "array"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "pattern": "^[^/\\\\\\x00-\\x1f]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
      },
      "measurement_height": {
       "anyOf": [
@@ -2090,7 +2316,6 @@
      }
     },
     "required": [
-     "content",
      "classification",
      "evidence_ids",
      "time_column",
@@ -2399,13 +2624,38 @@
    "EpwImport": {
     "additionalProperties": false,
     "properties": {
+     "allow_repeated": {
+      "default": false,
+      "description": "Store series again that the site already has with the same samples.",
+      "title": "Allow Repeated",
+      "type": "boolean"
+     },
      "classification": {
       "$ref": "#/components/schemas/Classification"
      },
      "content": {
-      "description": "The text of the file. GreenSite does not keep the file.",
-      "title": "Content",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The text of the file.",
+      "title": "Content"
+     },
+     "content_base64": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The exact bytes of the file. Use this or the text, not both.",
+      "title": "Content Base64"
      },
      "daily_means": {
       "default": true,
@@ -2421,6 +2671,19 @@
       "minItems": 1,
       "title": "Evidence Ids",
       "type": "array"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "pattern": "^[^/\\\\\\x00-\\x1f]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
      },
      "nominal_year": {
       "anyOf": [
@@ -2459,19 +2722,19 @@
        "air_temperature",
        "relative_humidity",
        "wind_speed",
+       "wind_direction",
        "solar_irradiance"
       ],
       "items": {
        "$ref": "#/components/schemas/ClimateVariable"
       },
-      "maxItems": 5,
+      "maxItems": 9,
       "minItems": 1,
       "title": "Variables",
       "type": "array"
      }
     },
     "required": [
-     "content",
      "classification",
      "evidence_ids"
     ],
@@ -2551,6 +2814,17 @@
        }
       ],
       "title": "Crs"
+     },
+     "dataset_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Version"
      },
      "evidence_type": {
       "$ref": "#/components/schemas/EvidenceType"
@@ -2754,6 +3028,19 @@
        }
       ],
       "title": "Crs"
+     },
+     "dataset_version": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Edition or release, as the provider names it.",
+      "title": "Dataset Version"
      },
      "evidence_type": {
       "$ref": "#/components/schemas/EvidenceType"
@@ -2967,6 +3254,17 @@
       ],
       "title": "Crs"
      },
+     "dataset_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Version"
+     },
      "evidence_type": {
       "$ref": "#/components/schemas/EvidenceType"
      },
@@ -3161,6 +3459,7 @@
      "transformations",
      "file",
      "supersedes_id",
+     "dataset_version",
      "created_at"
     ],
     "title": "EvidenceView",
@@ -3339,6 +3638,14 @@
     "title": "ExpandedUncertainty",
     "type": "object"
    },
+   "FileFormat": {
+    "enum": [
+     "epw",
+     "csv"
+    ],
+    "title": "FileFormat",
+    "type": "string"
+   },
    "FileMetadata": {
     "description": "Describes a source file. GreenSite does not store or fetch the file.",
     "properties": {
@@ -3500,6 +3807,21 @@
     "title": "FindingCategory",
     "type": "string"
    },
+   "FindingCode": {
+    "enum": [
+     "missing_samples",
+     "absent_times",
+     "implausible_values",
+     "constant_series",
+     "time_zone_mismatch",
+     "typical_year",
+     "legacy_encoding",
+     "repeated_file",
+     "repeated_series"
+    ],
+    "title": "FindingCode",
+    "type": "string"
+   },
    "FindingStrength": {
     "description": "How far the records support a statement. This is not a probability.",
     "enum": [
@@ -3528,7 +3850,8 @@
      "exceeds_site",
      "time_zone_mismatch",
      "grazing_sun",
-     "off_site_source"
+     "off_site_source",
+     "implausible_values"
     ],
     "title": "FlagCode",
     "type": "string"
@@ -3578,6 +3901,86 @@
     ],
     "title": "Impact",
     "type": "string"
+   },
+   "ImportFinding": {
+    "properties": {
+     "code": {
+      "$ref": "#/components/schemas/FindingCode"
+     },
+     "explanation": {
+      "title": "Explanation",
+      "type": "string"
+     },
+     "series": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series"
+     }
+    },
+    "required": [
+     "code",
+     "explanation"
+    ],
+    "title": "ImportFinding",
+    "type": "object"
+   },
+   "ImportOutcomeView": {
+    "properties": {
+     "record": {
+      "$ref": "#/components/schemas/ClimateImportView"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/ClimateSeriesView"
+      },
+      "title": "Series",
+      "type": "array"
+     }
+    },
+    "required": [
+     "record",
+     "series"
+    ],
+    "title": "ImportOutcomeView",
+    "type": "object"
+   },
+   "ImportedSeries": {
+    "properties": {
+     "missing": {
+      "title": "Missing",
+      "type": "integer"
+     },
+     "samples": {
+      "title": "Samples",
+      "type": "integer"
+     },
+     "series_id": {
+      "title": "Series Id",
+      "type": "string"
+     },
+     "source_column": {
+      "title": "Source Column",
+      "type": "string"
+     },
+     "variable": {
+      "$ref": "#/components/schemas/ClimateVariable"
+     }
+    },
+    "required": [
+     "series_id",
+     "variable",
+     "source_column",
+     "samples",
+     "missing"
+    ],
+    "title": "ImportedSeries",
+    "type": "object"
    },
    "IndicatorValue": {
     "anyOf": [
@@ -4405,6 +4808,45 @@
     "title": "PageView[BoundaryView]",
     "type": "object"
    },
+   "PageView_ClimateImportView_": {
+    "properties": {
+     "invalid_records": {
+      "items": {
+       "$ref": "#/components/schemas/InvalidRecordView"
+      },
+      "title": "Invalid Records",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ClimateImportView"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "invalid_records",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "PageView[ClimateImportView]",
+    "type": "object"
+   },
    "PageView_ClimateSeriesView_": {
     "properties": {
      "invalid_records": {
@@ -5064,6 +5506,13 @@
       },
       "title": "Software",
       "type": "array"
+     },
+     "source_files": {
+      "items": {
+       "$ref": "#/components/schemas/SourceFile"
+      },
+      "title": "Source Files",
+      "type": "array"
      }
     },
     "required": [
@@ -5075,6 +5524,7 @@
      "evidence",
      "decisions",
      "sites",
+     "source_files",
      "changes",
      "invalid_records"
     ],
@@ -6229,6 +6679,13 @@
       "title": "Boundaries",
       "type": "array"
      },
+     "climate_imports": {
+      "items": {
+       "$ref": "#/components/schemas/ClimateImport"
+      },
+      "title": "Climate Imports",
+      "type": "array"
+     },
      "climate_series": {
       "items": {
        "$ref": "#/components/schemas/ClimateSeries"
@@ -6260,6 +6717,7 @@
      "observations",
      "assumptions",
      "climate_series",
+     "climate_imports",
      "scenarios",
      "analysis_runs"
     ],
@@ -6291,6 +6749,13 @@
         "type": "null"
        }
       ]
+     },
+     "climate_imports": {
+      "items": {
+       "$ref": "#/components/schemas/ClimateImport"
+      },
+      "title": "Climate Imports",
+      "type": "array"
      },
      "climate_series": {
       "items": {
@@ -6436,6 +6901,7 @@
      "observations",
      "assumptions",
      "climate_series",
+     "climate_imports",
      "scenarios",
      "data_assessment",
      "methods",
@@ -6640,6 +7106,46 @@
      "version"
     ],
     "title": "SoftwareVersion",
+    "type": "object"
+   },
+   "SourceFile": {
+    "description": "The exact bytes of a file, compressed, and their SHA-256.",
+    "properties": {
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "project_id",
+     "sha256",
+     "size_bytes",
+     "content",
+     "created_at"
+    ],
+    "title": "SourceFile",
     "type": "object"
    },
    "StandardUncertainty": {
@@ -7294,6 +7800,76 @@
     "summary": "Validate Boundary",
     "tags": [
      "boundaries"
+    ]
+   }
+  },
+  "/api/v1/climate-imports/{import_id}/file": {
+   "get": {
+    "description": "Return the imported file, byte by byte, after checking its SHA-256.",
+    "operationId": "climate_file_api_v1_climate_imports__import_id__file_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "import_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "title": "Import Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/octet-stream": {}
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "Climate File",
+    "tags": [
+     "evidence"
     ]
    }
   },
@@ -9491,7 +10067,7 @@
   },
   "/api/v1/sites/{site_id}/climate-files/csv": {
    "post": {
-    "description": "Store one column of a table with a header line and ISO 8601 times.",
+    "description": "Store a table and one of its columns. It needs a header line and ISO 8601 times.",
     "operationId": "import_csv_api_v1_sites__site_id__climate_files_csv_post",
     "parameters": [
      {
@@ -9520,11 +10096,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "items": {
-          "$ref": "#/components/schemas/ClimateSeriesView"
-         },
-         "title": "Response Import Csv Api V1 Sites  Site Id  Climate Files Csv Post",
-         "type": "array"
+         "$ref": "#/components/schemas/ImportOutcomeView"
         }
        }
       },
@@ -9579,7 +10151,7 @@
   },
   "/api/v1/sites/{site_id}/climate-files/epw": {
    "post": {
-    "description": "Store the series of an EnergyPlus weather file: all of them, or none.",
+    "description": "Store an EnergyPlus weather file, its series, and a record of the import, or nothing.",
     "operationId": "import_epw_api_v1_sites__site_id__climate_files_epw_post",
     "parameters": [
      {
@@ -9608,11 +10180,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "items": {
-          "$ref": "#/components/schemas/ClimateSeriesView"
-         },
-         "title": "Response Import Epw Api V1 Sites  Site Id  Climate Files Epw Post",
-         "type": "array"
+         "$ref": "#/components/schemas/ImportOutcomeView"
         }
        }
       },
@@ -9660,6 +10228,103 @@
      }
     },
     "summary": "Import Epw",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
+  "/api/v1/sites/{site_id}/climate-imports": {
+   "get": {
+    "operationId": "list_climate_imports_api_v1_sites__site_id__climate_imports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "site_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "title": "Site Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageView_ClimateImportView_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "List Climate Imports",
     "tags": [
      "evidence"
     ]

@@ -12,6 +12,7 @@ from wanger_greensite.adapters.geospatial import PyprojGeospatialProcessor
 from wanger_greensite.analysis.contracts import AnalysisEngine
 from wanger_greensite.analysis.registry import UNSUPPORTED_ANALYSES, default_engines
 from wanger_greensite.application.analysis import AnalysisService
+from wanger_greensite.application.climate_import import ClimateImportService
 from wanger_greensite.application.comparison import ComparisonService
 from wanger_greensite.application.context import Context
 from wanger_greensite.application.decision_support import DecisionSupportService
@@ -27,6 +28,7 @@ class Services:
     engine: sa.Engine
     projects: ProjectService
     sites: SiteService
+    climate_files: ClimateImportService
     analysis: AnalysisService
     comparison: ComparisonService
     decisions: DecisionSupportService
@@ -53,6 +55,7 @@ def build_services(
         engine=database,
         projects=ProjectService(context),
         sites=SiteService(context, geospatial),
+        climate_files=ClimateImportService(context),
         analysis=analysis,
         comparison=ComparisonService(context, methods),
         decisions=DecisionSupportService(context, methods),

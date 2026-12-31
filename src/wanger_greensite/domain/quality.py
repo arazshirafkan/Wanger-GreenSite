@@ -59,6 +59,7 @@ class FlagCode(StrEnum):
     TIME_ZONE_MISMATCH = "time_zone_mismatch"
     GRAZING_SUN = "grazing_sun"
     OFF_SITE_SOURCE = "off_site_source"
+    IMPLAUSIBLE_VALUES = "implausible_values"
 
 
 @dataclass(frozen=True, slots=True)

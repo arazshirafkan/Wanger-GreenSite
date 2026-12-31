@@ -139,7 +139,7 @@ def test_climate_files(cli: Cli, tmp_path: Path) -> None:
     weather.write_bytes(epw().replace("Nowhere", "Nirgendwö").encode("latin-1"))
     stored = json.loads(
         cli("climate", "import-epw", site, weather, *label, "--variable", "air_temperature")
-    )
+    )["series"]
     assert [s["name"] for s in stored] == [
         "Dry bulb temperature, Nirgendwö, XXX",
         "Daily mean temperature, Nirgendwö, XXX",
@@ -149,5 +149,12 @@ def test_climate_files(cli: Cli, tmp_path: Path) -> None:
     kind = ("--variable", "air_temperature", "--statistic", "mean", "--unit", "degC")
     command = ("climate", "import-csv", site, table, *label, *columns, *kind)
     assert "no UTC offset" in cli(*command, "--measured-at", "Nowhere", status=1)
-    stored = json.loads(cli(*command, "--measured-at", "Nowhere", "--utc-offset=+01:00"))
+    stored = json.loads(cli(*command, "--measured-at", "Nowhere", "--utc-offset=+01:00"))["series"]
     assert stored[0]["start"] == "2026-01-01T00:00:00+01:00"
+    again = cli(*command, "--measured-at", "Nowhere", "--utc-offset=+01:00", status=1)
+    assert "already has these samples" in again
+    first, _ = json.loads(cli("climate", "imports", site))
+    assert (first["encoding"], first["file_name"]) == ("ISO 8859-1", "weather.epw")
+    copy = tmp_path / "copy.epw"
+    cli("climate", "export-file", first["id"], "--output", copy)
+    assert copy.read_bytes() == weather.read_bytes()

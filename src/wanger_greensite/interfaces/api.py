@@ -365,19 +365,47 @@ def _routes(s: Services) -> APIRouter:
 
     def store_file(
         site_id: str, body: schemas.EpwImport | schemas.CsvImport
-    ) -> list[views.ClimateSeriesView]:
-        stored = s.sites.register_climate_set(site_id, body.records())
-        return [views.ClimateSeriesView.of(series) for series in stored]
+    ) -> views.ImportOutcomeView:
+        stored = s.climate_files.store(site_id, body.read(), allow_repeated=body.allow_repeated)
+        return views.ImportOutcomeView.model_validate(stored)
 
     @r.post("/sites/{site_id}/climate-files/epw", status_code=201, tags=["evidence"])
-    def import_epw(site_id: Id, body: schemas.EpwImport) -> list[views.ClimateSeriesView]:
-        """Store the series of an EnergyPlus weather file: all of them, or none."""
+    def import_epw(site_id: Id, body: schemas.EpwImport) -> views.ImportOutcomeView:
+        """Store an EnergyPlus weather file, its series, and a record of the import, or nothing."""
         return store_file(site_id, body)
 
     @r.post("/sites/{site_id}/climate-files/csv", status_code=201, tags=["evidence"])
-    def import_csv(site_id: Id, body: schemas.CsvImport) -> list[views.ClimateSeriesView]:
-        """Store one column of a table with a header line and ISO 8601 times."""
+    def import_csv(site_id: Id, body: schemas.CsvImport) -> views.ImportOutcomeView:
+        """Store a table and one of its columns. It needs a header line and ISO 8601 times."""
         return store_file(site_id, body)
+
+    @r.get("/sites/{site_id}/climate-imports", tags=["evidence"])
+    def list_climate_imports(
+        site_id: Id, limit: Limit = 50, offset: Offset = 0
+    ) -> views.PageView[views.ClimateImportView]:
+        return views.page_of(
+            views.ClimateImportView,
+            s.climate_files.list_imports(site_id, limit=limit, offset=offset),
+        )
+
+    @r.get(
+        "/climate-imports/{import_id}/file",
+        tags=["evidence"],
+        response_class=Response,
+        responses={200: {"content": {"application/octet-stream": {}}}},
+    )
+    def climate_file(import_id: Id) -> Response:
+        """Return the imported file, byte by byte, after checking its SHA-256."""
+        record, data = s.climate_files.original(import_id)
+        name = f"climate-{record.sha256[:12]}.{record.format}"
+        return Response(
+            data,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @r.get("/sites/{site_id}/climate-series", tags=["evidence"])
     def list_climate(

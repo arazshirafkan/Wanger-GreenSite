@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 
 from wanger_greensite.domain.analysis import AnalysisRun
+from wanger_greensite.domain.climate_files import ClimateImport, SourceFile
 from wanger_greensite.domain.entities import (
     Assumption,
     ClimateSeries,
@@ -77,6 +78,8 @@ boundaries = _table(
 observations = _table("observations", "sites")
 assumptions = _table("assumptions", "sites")
 climate_series = _table("climate_series", "sites")
+source_files = _table("source_files", "projects")
+climate_imports = _table("climate_imports", "sites")
 scenarios = _table("scenarios", "sites")
 analysis_runs = _table("analysis_runs", "sites")
 # The parent is a project, site, or assumption, so no foreign key is possible.
@@ -228,6 +231,8 @@ class SqlUnitOfWork:
         self.observations = SqlRepository(c, observations, Observation, lambda e: e.site_id)
         self.assumptions = SqlRepository(c, assumptions, Assumption, lambda e: e.site_id)
         self.climate_series = SqlRepository(c, climate_series, ClimateSeries, lambda e: e.site_id)
+        self.source_files = SqlRepository(c, source_files, SourceFile, lambda e: e.project_id)
+        self.climate_imports = SqlRepository(c, climate_imports, ClimateImport, lambda e: e.site_id)
         self.scenarios = SqlRepository(c, scenarios, Scenario, lambda e: e.site_id)
         self.runs = SqlRepository(c, analysis_runs, AnalysisRun, lambda e: e.site_id)
         self.changes = SqlRepository(
@@ -252,11 +257,12 @@ class SqlUnitOfWork:
             observations,
             assumptions,
             climate_series,
+            climate_imports,
             scenarios,
             analysis_runs,
         ):
             c.execute(sa.delete(table).where(table.c.parent_id.in_(project_sites)))
-        for table in (sites, evidence, decisions):
+        for table in (sites, evidence, decisions, source_files):
             c.execute(sa.delete(table).where(table.c.parent_id == project_id))
         if c.execute(sa.delete(projects).where(projects.c.id == project_id)).rowcount == 0:
             raise NotFoundError("No Project has this identifier.")

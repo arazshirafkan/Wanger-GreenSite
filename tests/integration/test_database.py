@@ -138,7 +138,9 @@ def test_database_of_version_1_0_0_rc1_is_upgraded_and_restored(tmp_path: Path) 
     (site,) = services.sites.list_sites(project.id, limit=10, offset=0).items
     assert services.reports.site_report(site.id).contains_synthetic_data
     history = services.analysis.history(site.id)
-    assert history and all(h.currency is Currency.CURRENT for h in history)
+    # Only the method that has a new version needs another run.
+    stale = {h.method_id for h in history if h.currency is not Currency.CURRENT}
+    assert history and stale == {"climate-summary"}
     assert "synthetic" not in {s["classification"] for s in documents()["boundaries"]}
     with services.engine.begin() as connection:
         config = migration_config()

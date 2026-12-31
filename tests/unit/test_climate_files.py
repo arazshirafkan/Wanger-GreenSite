@@ -42,7 +42,7 @@ def test_epw_times_units_and_daily_means() -> None:
     file = read_epw("\ufeff" + epw())
     assert (file.place, file.source, file.typical_year) == ("Nowhere, XXX", "Synthetic", False)
     assert (file.point.latitude, file.point.longitude) == (51.5, 9.0)
-    hourly, daily, _, wind, sun = file.series
+    hourly, daily, _, wind, _, sun = file.series
     # Hour 1 ends at 01:00. Temperature applies then; radiation to the hour before it.
     assert hourly.start == datetime(2025, 1, 1, 1, tzinfo=CET)
     assert sun.start == datetime(2025, 1, 1, 0, tzinfo=CET)
@@ -55,9 +55,31 @@ def test_epw_times_units_and_daily_means() -> None:
 
 def test_epw_missing_values_stay_missing() -> None:
     text = epw(changes={3: {T: "99.9", RH: "999", SUN: "9999"}, 4: {WIND: ""}})
-    hourly, daily, humidity, wind, sun = read_epw(text).series
+    hourly, daily, humidity, wind, _, sun = read_epw(text).series
     assert [hourly.values[3], humidity.values[3], sun.values[3], wind.values[4]] == [None] * 4
     assert daily.values == (None, 35.5)
+
+
+def test_epw_optional_columns_and_time_zone() -> None:
+    V = ClimateVariable
+    names = (V.DEW_POINT_TEMPERATURE, V.PRECIPITATION, V.DIRECT_NORMAL_IRRADIANCE)
+    text = epw(
+        changes={0: {7: "-3.5", 33: "1.2", 34: "1", 14: "9999", 15: "7"}, 1: {33: "4", 34: "6"}}
+    )
+    dew, rain, direct, diffuse = read_epw(text, (*names, V.DIFFUSE_HORIZONTAL_IRRADIANCE)).series
+    assert (dew.values[0], rain.values[:2]) == (-3.5, (1.2, None))
+    assert (direct.values[0], diffuse.values[0]) == (None, 7)
+    # The rain of hour 1 fell between 00:00 and 01:00.
+    assert rain.start == datetime(2025, 1, 1, tzinfo=CET) and rain.column == "EPW field N33"
+    short = "\r\n".join(x[:-12] if x.startswith("2025") else x for x in epw().splitlines())
+    assert len(read_epw(short, [V.AIR_TEMPERATURE]).series) == 2
+    with pytest.raises(InvalidValueError, match="too few columns"):
+        read_epw(short, names)
+    assert read_epw(epw()).findings == ()
+    (finding,) = read_epw(epw().replace("51.5,9.0,1.0", "51.5,150.0,-8.0")).findings
+    assert finding.code == "time_zone_mismatch" and "6.0 hours" in finding.explanation
+    # On both sides of the date line, 24 hours apart is the same solar time.
+    assert read_epw(epw().replace("51.5,9.0,1.0", "1.5,-157.0,14.0")).findings == ()
 
 
 def test_typical_year_needs_a_nominal_year() -> None:
@@ -96,7 +118,7 @@ def test_partial_days_have_no_daily_mean() -> None:
         (epw(changes={5: {1: "13"}}), "date is not valid"),
         (epw(changes={5: {1: "1.5"}}), "whole numbers"),
         (epw(changes={5: {0: "1e300"}}), "too large"),
-        (epw().replace(",0,0,0,0,0", ""), "too few columns"),
+        (epw().replace(",0,0,0,0,0", "").replace(",0,2.5", ""), "too few columns"),
         (epw(days=1).rsplit("\r\n", 2)[0], "between 24"),
         (epw().replace(",1.0,100.0", ",99,100.0"), "time zone"),
     ],

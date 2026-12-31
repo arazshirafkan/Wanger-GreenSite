@@ -4,6 +4,7 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from wanger_greensite.domain.analysis import AnalysisRun
+from wanger_greensite.domain.climate_files import ClimateImport, SourceFile
 from wanger_greensite.domain.entities import (
     Assumption,
     ClimateSeries,
@@ -68,6 +69,12 @@ class UnitOfWork(Protocol):
 
     @property
     def climate_series(self) -> Repository[ClimateSeries]: ...
+
+    @property
+    def source_files(self) -> Repository[SourceFile]: ...
+
+    @property
+    def climate_imports(self) -> Repository[ClimateImport]: ...
 
     @property
     def scenarios(self) -> Repository[Scenario]: ...

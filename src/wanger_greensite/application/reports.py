@@ -59,6 +59,7 @@ class ReportService:
             observations=s.observations,
             assumptions=s.assumptions,
             climate_series=tuple(map(_summarize, s.climate_series)),
+            climate_imports=s.climate_imports,
             scenarios=s.scenarios,
             data_assessment=assess_data(s, self.methods),
             methods=self.methods,

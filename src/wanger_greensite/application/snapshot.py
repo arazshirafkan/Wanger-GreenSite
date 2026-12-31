@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from wanger_greensite.application.lifecycle import History, PresentInputs, judge_history
 from wanger_greensite.domain.analysis import AnalysisMethod, AnalysisRun
+from wanger_greensite.domain.climate_files import ClimateImport
 from wanger_greensite.domain.entities import (
     Assumption,
     ClimateSeries,
@@ -30,6 +31,7 @@ class SiteSnapshot:
     observations: tuple[Observation, ...]
     assumptions: tuple[Assumption, ...]
     climate_series: tuple[ClimateSeries, ...]
+    climate_imports: tuple[ClimateImport, ...]
     scenarios: tuple[Scenario, ...]
     runs: tuple[AnalysisRun, ...]
     history: History
@@ -95,6 +97,7 @@ def load_snapshot(
     observations, bad_observations = uow.observations.scan(site_id)
     assumptions, bad_assumptions = uow.assumptions.scan(site_id)
     climate, bad_climate = uow.climate_series.scan(site_id)
+    imports, bad_imports = uow.climate_imports.scan(site_id)
     scenarios, bad_scenarios = uow.scenarios.scan(site_id)
     runs, bad_runs = uow.runs.scan(site_id)
     decisions, bad_decisions = uow.decisions.scan(site.project_id)
@@ -104,6 +107,7 @@ def load_snapshot(
         *bad_observations,
         *bad_assumptions,
         *bad_climate,
+        *bad_imports,
         *bad_scenarios,
         *bad_runs,
         *bad_decisions,
@@ -117,6 +121,7 @@ def load_snapshot(
         observations=observations,
         assumptions=assumptions,
         climate_series=climate,
+        climate_imports=imports,
         scenarios=scenarios,
         runs=runs,
         history=judge_history(runs, present),

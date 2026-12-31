@@ -200,6 +200,8 @@ class Evidence:
     transformations: tuple[TransformationStep, ...] = ()
     file: FileMetadata | None = None
     supersedes_id: str | None = None
+    # Edition or release of the dataset, as its provider names it.
+    dataset_version: str | None = None
 
     def __post_init__(self) -> None:
         require_text(self.source_name, "Evidence source name", max_length=300)
@@ -332,6 +334,11 @@ class ClimateVariable(StrEnum):
     WIND_SPEED = "wind_speed"
     SOLAR_IRRADIANCE = "solar_irradiance"
     PRECIPITATION = "precipitation"
+    WIND_DIRECTION = "wind_direction"
+    DEW_POINT_TEMPERATURE = "dew_point_temperature"
+    # ``solar_irradiance`` is global irradiance on a horizontal surface.
+    DIRECT_NORMAL_IRRADIANCE = "direct_normal_irradiance"
+    DIFFUSE_HORIZONTAL_IRRADIANCE = "diffuse_horizontal_irradiance"
 
 
 CLIMATE_DIMENSIONS: dict[ClimateVariable, Dimension] = {
@@ -340,6 +347,10 @@ CLIMATE_DIMENSIONS: dict[ClimateVariable, Dimension] = {
     ClimateVariable.WIND_SPEED: Dimension.SPEED,
     ClimateVariable.SOLAR_IRRADIANCE: Dimension.IRRADIANCE,
     ClimateVariable.PRECIPITATION: Dimension.LENGTH,
+    ClimateVariable.WIND_DIRECTION: Dimension.ANGLE,
+    ClimateVariable.DEW_POINT_TEMPERATURE: Dimension.TEMPERATURE,
+    ClimateVariable.DIRECT_NORMAL_IRRADIANCE: Dimension.IRRADIANCE,
+    ClimateVariable.DIFFUSE_HORIZONTAL_IRRADIANCE: Dimension.IRRADIANCE,
 }
 
 
@@ -419,7 +430,7 @@ class ClimateSeries:
             raise InvalidValueError("A sample is not finite. Use null for a missing sample.")
         if abs(value) > MAX_SAMPLE_MAGNITUDE:
             raise InvalidValueError("A sample is too large to be a climate value.")
-        if self.variable is ClimateVariable.AIR_TEMPERATURE:
+        if CLIMATE_DIMENSIONS[self.variable] is Dimension.TEMPERATURE:
             if Quantity(value, self.unit).to(Unit.KELVIN).magnitude < 0:
                 raise InvalidValueError("A temperature sample is below absolute zero.")
         elif value < 0:
@@ -431,6 +442,8 @@ class ClimateSeries:
             and Quantity(value, self.unit).to(Unit.RATIO).magnitude > 1
         ):
             raise InvalidValueError("A relative humidity sample exceeds 100 %.")
+        if self.variable is ClimateVariable.WIND_DIRECTION and value > 360:
+            raise InvalidValueError("A wind direction sample exceeds 360 degrees.")
 
     @property
     def present_values(self) -> tuple[float, ...]:

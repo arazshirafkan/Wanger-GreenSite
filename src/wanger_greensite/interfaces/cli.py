@@ -1,6 +1,7 @@
 """Command line entry point. Every command uses the same services as the API."""
 
 import argparse
+import base64
 import json
 import re
 import sys
@@ -106,11 +107,11 @@ def _print(value: object) -> None:
     print(json.dumps(shown, indent=2, ensure_ascii=False))
 
 
-def _write(path: Path, text: str, *, force: bool) -> None:
+def _write(path: Path, content: str | bytes, *, force: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with path.open("w" if force else "x", encoding="utf-8") as file:
-            file.write(text)
+        with path.open("wb" if force else "xb") as file:
+            file.write(content if isinstance(content, bytes) else content.encode())
     except FileExistsError as error:
         raise InvalidValueError(
             f"{path} already exists.", hint="Add --force to replace it."
@@ -251,28 +252,43 @@ def _export_boundary(s: Any, o: Options) -> None:
     _write(o.output, json.dumps(feature, indent=2), force=o.force)
 
 
-def _read_text(path: Path) -> str:
-    data = path.read_bytes()
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        # Older weather files use this encoding. It affects names of places only.
-        return data.decode("latin-1")
-
-
 def _import_climate(s: Any, o: Options, body: Any) -> object:
-    stored = s.sites.register_climate_set(o.site_id, body.records())
-    return _brief(stored, "id", "name", "start", "interval_minutes", "classification", "synthetic")
+    stored = s.climate_files.store(o.site_id, body.read(), allow_repeated=body.allow_repeated)
+    for finding in stored.record.findings:
+        about = f"{finding.series}: " if finding.series else ""
+        print(f"Note: {about}{finding.explanation}", file=sys.stderr)
+    shown = ("id", "name", "start", "interval_minutes", "classification", "synthetic")
+    return {"import_id": stored.record.id, "series": _brief(stored.series, *shown)}
+
+
+def _climate_values(o: Options) -> dict[str, Any]:
+    return {
+        "content_base64": base64.b64encode(o.file.read_bytes()).decode(),
+        "file_name": o.file.name,
+        "allow_repeated": o.allow_repeated,
+        "classification": o.classification,
+        "evidence_ids": o.evidence,
+        "synthetic": o.synthetic,
+    }
+
+
+def _export_climate_file(s: Any, o: Options) -> None:
+    _, data = s.climate_files.original(o.import_id)
+    _write(o.output, data, force=o.force)
+
+
+def _list_imports(s: Any, o: Options) -> object:
+    from wanger_greensite.shared.serialization import to_jsonable
+
+    page = s.climate_files.list_imports(o.site_id, limit=o.limit, offset=o.offset)
+    return to_jsonable(page.items)
 
 
 def _import_epw(s: Any, o: Options) -> object:
     from wanger_greensite.interfaces.schemas import EpwImport
 
     values = {
-        "content": _read_text(o.file),
-        "classification": o.classification,
-        "evidence_ids": o.evidence,
-        "synthetic": o.synthetic,
+        **_climate_values(o),
         "daily_means": o.daily_means,
         "nominal_year": o.nominal_year,
     }
@@ -286,10 +302,7 @@ def _import_csv(s: Any, o: Options) -> object:
 
     body = CsvImport.model_validate(
         {
-            "content": _read_text(o.file),
-            "classification": o.classification,
-            "evidence_ids": o.evidence,
-            "synthetic": o.synthetic,
+            **_climate_values(o),
             "time_column": o.time_column,
             "value_column": o.value_column,
             "utc_offset": o.utc_offset,
@@ -509,7 +522,7 @@ def _parser() -> argparse.ArgumentParser:
     climate = group("climate", "import climate series from a file")
     epw = add(climate, "import-epw", "import an EnergyPlus weather file", _import_epw, "site_id")
     epw.add_argument("file", type=Path)
-    epw.add_argument("--variable", action="append", help="may be repeated; default: all four")
+    epw.add_argument("--variable", action="append", help="may be repeated; five by default")
     epw.add_argument("--nominal-year", type=int, help="labels the hours of a typical year")
     epw.add_argument(
         "--daily-means",
@@ -517,6 +530,7 @@ def _parser() -> argparse.ArgumentParser:
         default=True,
         help="also store daily mean temperatures, which degree days need",
     )
+    epw.add_argument("--allow-repeated", action="store_true", help="store equal series again")
     sourced(epw)
     table = add(climate, "import-csv", "import one column of a table", _import_csv, "site_id")
     table.add_argument("file", type=Path)
@@ -533,7 +547,11 @@ def _parser() -> argparse.ArgumentParser:
     table.add_argument(
         "--utc-offset", help="if the times state none, for example --utc-offset=+01:00"
     )
+    table.add_argument("--allow-repeated", action="store_true", help="store equal series again")
     sourced(table)
+    paged(add(climate, "imports", "list the records of imported files", _list_imports, "site_id"))
+    text = "write an imported file again, byte by byte"
+    output(add(climate, "export-file", text, _export_climate_file, "import_id"))
 
     evidence = add(groups, "evidence", "register a source of information", _add_evidence)
     evidence.add_argument("project_id")

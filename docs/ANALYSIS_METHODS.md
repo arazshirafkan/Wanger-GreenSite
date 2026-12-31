@@ -71,12 +71,12 @@ Reports, findings, and comparisons use current results only. The history keeps t
 - **Checked against:** pvlib and Astropy, including polar day and night and clock changes. Up to latitude 60°, the largest sunrise or sunset difference was 5 seconds.
 - **Limits:** real refraction and terrain can shift observed times by minutes. Close to polar day and night the error grows, and a result without a bound is flagged. Latitudes beyond 89.5° are not supported.
 
-## climate-summary 2.0
+## climate-summary 2.1
 
 - **Method:** mean, minimum, maximum, and completeness of each series; precipitation total; degree days as Σ max(0, base − T) for heating and Σ max(0, T − base) for cooling.
 - **Input:** supplied series only. Degree days need daily means and a base temperature that you state.
 - **Checked against:** hand-calculated synthetic examples.
-- **Limits:** describes the supplied period, not a climate normal. Gaps are never filled: the execution is `partial`, and totals and degree days become unknown. A series from a point more than 10 km away is flagged. This distance is a convention of this project, not a scientific limit.
+- **Limits:** describes the supplied period, not a climate normal. Gaps are never filled: the execution is `partial`, and totals and degree days become unknown. A series from a point more than 10 km away is flagged. This distance is a convention of this project, not a scientific limit. Samples outside the fixed limits of the WMO guidelines for automatic weather stations are flagged. Wind directions get no mean or extremes.
 
 ## scenario-massing 1.1
 

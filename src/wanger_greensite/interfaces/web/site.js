@@ -206,14 +206,40 @@ async function boundary(c) {
 
 // Data
 
-const CLIMATE_UNITS = ["degC", "degF", "K", "%", "m/s", "km/h", "W/m2", "mm", "m"].map((u) => [u, unit(u)]);
+const CLIMATE_UNITS = ["degC", "degF", "K", "%", "m/s", "km/h", "deg", "W/m2", "mm", "m"].map((u) => [u, unit(u)]);
 
 const QUALITY_NOTES = { name: "quality_notes", label: t("Notes on quality"), type: "area", rows: 2 };
 
+// What a weather file is read for, and what many files leave empty.
+const USUAL = ["air_temperature", "relative_humidity", "wind_speed", "wind_direction", "solar_irradiance"];
+const EXTRA = [["dew_point_temperature", t("Also read the dew point")],
+  ["direct_normal_irradiance", t("Also read the direct normal irradiance")],
+  ["diffuse_horizontal_irradiance", t("Also read the diffuse horizontal irradiance")],
+  ["precipitation", t("Also read the precipitation")]];
+
+const importRecord = (record) => h("li", {},
+  h("div", { class: "head" }, h("strong", {}, record.file_name ?? words(record.format)),
+    h("a", { href: `/api/v1/climate-imports/${record.id}/file`, download: "" }, t("Download the original"))),
+  record.findings.length
+    ? h("ul", {}, record.findings.map((f) =>
+      h("li", {}, f.series ? h("bdi", {}, f.series, ": ") : null, server(f.explanation))))
+    : h("p", { class: "soft" }, t("Nothing remarkable was found.")),
+  h("details", {}, h("summary", {}, t("Details of the import")), facts([
+    [t("Imported"), moment(record.created_at)],
+    [t("Rows read"), number(record.rows_read)],
+    [t("Encoding"), record.encoding],
+    [t("Checksum"), h("code", {}, `SHA-256 ${record.sha256}`)],
+    [t("Software"), record.software],
+    record.options.length && [t("Choices"), h("code", {}, record.options.join("; "))],
+  ])),
+  table([t("Variable"), t("Column in the file"), t("Samples"), t("Missing")],
+    record.series.map((s) => [words(s.variable), s.source_column, number(s.samples), number(s.missing)]),
+    t("Imported series")));
+
 async function data(c) {
-  const [observations, climate, assumptions, properties, classes, units, confidence, impact, variables,
+  const [observations, climate, imports, assumptions, properties, classes, units, confidence, impact, variables,
     statistics] = await Promise.all([
-    all(`${c.base}/observations`), all(`${c.base}/climate-series`), all(`${c.base}/assumptions`),
+    all(`${c.base}/observations`), all(`${c.base}/climate-series`), all(`${c.base}/climate-imports`), all(`${c.base}/assumptions`),
     ...["ObservedProperty", "Classification", "Unit", "Confidence", "Impact", "ClimateVariable",
       "SampleStatistic"].map(choices)]);
   const classification = { name: "classification", label: t("How it is known"), type: "choice", required: true,
@@ -287,18 +313,32 @@ async function data(c) {
     return post_("climate-series", t("Climate series added."))(
       { ...placed(rest), start: time + offset, values: readSamples(values) });
   });
-  const needText = async (file) => {
+  // The exact bytes are sent, so that the stored original has the checksum of the file.
+  const contentOf = async (file) => {
     if (!file) throw Object.assign(new Error(t("Choose a file.")), { fields: [] });
-    return file.text();
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    return { content_base64: url.slice(url.indexOf(",") + 1), file_name: file.name };
   };
+  const repeated = { name: "allow_repeated", label: t("Import samples again that this site already has"),
+    type: "check", wide: true };
   const weather = form([
     { name: "file", label: t("Weather file (EPW)"), type: "file", accept: ".epw" },
     { ...classification, help: t("A typical year (TMY) is modelled or estimated, not measured.") },
     { name: "nominal_year", label: t("Nominal year"), type: "number",
       help: t("Only for a typical year. It labels the hours; choose one that is not a leap year.") },
-    evidenceField(c.evidence), invented(), moreFields([QUALITY_NOTES]),
-  ], t("Import weather file"), async ({ file, ...values }) =>
-    post_("climate-files/epw", t("Weather file imported."))({ ...values, content: await needText(file) }));
+    evidenceField(c.evidence), invented(),
+    moreFields([...EXTRA.map(([name, label]) => ({ name, label, type: "check" })), repeated, QUALITY_NOTES]),
+  ], t("Import weather file"), async ({ file, ...values }) => {
+    const variables = [...USUAL, ...EXTRA.map(([name]) => name).filter((name) => values[name])];
+    const rest = Object.fromEntries(Object.entries(values).filter(([name]) => !EXTRA.some(([x]) => x === name)));
+    return post_("climate-files/epw", t("Weather file imported. See the notes on the file below."))(
+      { ...rest, variables, ...await contentOf(file) });
+  });
   const tableFile = form([
     { name: "file", label: t("Table (CSV)"), type: "file", accept: ".csv,.txt,.tsv" },
     { name: "time_column", label: t("Column with the times"), required: true,
@@ -311,11 +351,12 @@ async function data(c) {
     { name: "statistic", label: t("Each sample is"), type: "choice", required: true, options: statistics },
     { name: "unit", label: t("Unit"), type: "choice", required: true, options: CLIMATE_UNITS },
     { name: "measurement_location", label: t("Where it was measured"), required: true },
-    classification, evidenceField(c.evidence), invented(), station,
+    classification, evidenceField(c.evidence), invented(), station, repeated,
   ], t("Import table"), async ({ file, ...values }) =>
-    post_("climate-files/csv", t("Table imported."))({ ...placed(values), content: await needText(file) }));
+    post_("climate-files/csv", t("Table imported. See the notes on the file below."))(
+      { ...placed(values), ...await contentOf(file) }));
   return [
-    invalidBanner([...observations.invalid, ...climate.invalid, ...assumptions.invalid]),
+    invalidBanner([...observations.invalid, ...climate.invalid, ...imports.invalid, ...assumptions.invalid]),
     h("div", { class: "tight" }, h("h2", {}, t("Observations")),
       h("p", { class: "soft" }, t("Single facts about the site. Records are kept as they are. To correct one, add a new one."))),
     observations.items.length ? table([t("What"), t("Value"), t("Uncertainty"), t("Known as"), t("Sources")],
@@ -336,6 +377,8 @@ async function data(c) {
     climate.items.length ? null : h("p", { class: "soft" }, t("No climate series yet.")),
     section(t("Import a weather file (EPW)"), weather),
     section(t("Import a table (CSV)"), tableFile),
+    imports.items.length ? [h("h3", {}, t("Imported files")),
+      h("ul", { class: "list" }, imports.items.map(importRecord))] : null,
     section(t("Type a climate series"), measure),
   ];
 }

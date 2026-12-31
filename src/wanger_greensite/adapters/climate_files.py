@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from wanger_greensite.domain.climate_files import FindingCode, ImportFinding
 from wanger_greensite.domain.entities import (
     MAX_SAMPLE_MAGNITUDE,
     MAX_SAMPLES,
@@ -21,6 +22,19 @@ from wanger_greensite.domain.entities import (
 from wanger_greensite.domain.errors import InvalidValueError
 from wanger_greensite.domain.geometry import GeographicPoint
 from wanger_greensite.domain.quantities import Unit
+
+
+def decode_text(data: bytes) -> tuple[str, str]:
+    """Return the text and the name of its encoding."""
+    try:
+        text, encoding = data.decode("utf-8-sig"), "UTF-8"
+    except UnicodeDecodeError:
+        # Older weather files use this encoding. It affects names of places only.
+        text, encoding = data.decode("latin-1"), "ISO 8859-1"
+    if "\0" in text:
+        raise InvalidValueError("The file is not a text file in a supported encoding.")
+    return text, encoding
+
 
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 
@@ -35,6 +49,7 @@ class FileSeries:
     interval_minutes: int
     values: tuple[float | None, ...]
     note: str
+    column: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +60,8 @@ class EpwFile:
     # Months of different years joined into one, so that dates are only nominal.
     typical_year: bool
     series: tuple[FileSeries, ...]
+    rows_read: int
+    findings: tuple[ImportFinding, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,12 +73,19 @@ class _Column:
     missing: float
 
 
+_RAIN = 33
 _EPW_COLUMNS = {
     ClimateVariable.AIR_TEMPERATURE: _Column(
         6, "Dry bulb temperature", SampleStatistic.INSTANTANEOUS, Unit.CELSIUS, 99.9
     ),
+    ClimateVariable.DEW_POINT_TEMPERATURE: _Column(
+        7, "Dew point temperature", SampleStatistic.INSTANTANEOUS, Unit.CELSIUS, 99.9
+    ),
     ClimateVariable.RELATIVE_HUMIDITY: _Column(
         8, "Relative humidity", SampleStatistic.INSTANTANEOUS, Unit.PERCENT, 999
+    ),
+    ClimateVariable.WIND_DIRECTION: _Column(
+        20, "Wind direction", SampleStatistic.INSTANTANEOUS, Unit.DEGREE, 999
     ),
     ClimateVariable.WIND_SPEED: _Column(
         21, "Wind speed", SampleStatistic.INSTANTANEOUS, Unit.METRE_PER_SECOND, 999
@@ -70,8 +94,27 @@ _EPW_COLUMNS = {
     ClimateVariable.SOLAR_IRRADIANCE: _Column(
         13, "Global horizontal irradiance", SampleStatistic.MEAN, Unit.WATT_PER_SQUARE_METRE, 9999
     ),
+    ClimateVariable.DIRECT_NORMAL_IRRADIANCE: _Column(
+        14, "Direct normal irradiance", SampleStatistic.MEAN, Unit.WATT_PER_SQUARE_METRE, 9999
+    ),
+    ClimateVariable.DIFFUSE_HORIZONTAL_IRRADIANCE: _Column(
+        15, "Diffuse horizontal irradiance", SampleStatistic.MEAN, Unit.WATT_PER_SQUARE_METRE, 9999
+    ),
+    # The next field gives the hours that the depth covers. Only one hour makes a sample.
+    ClimateVariable.PRECIPITATION: _Column(
+        _RAIN, "Liquid precipitation", SampleStatistic.TOTAL, Unit.MILLIMETRE, 999
+    ),
 }
-EPW_VARIABLES = tuple(_EPW_COLUMNS)
+# Read unless others are named. Many files fill the remaining columns with placeholders.
+EPW_VARIABLES = (
+    ClimateVariable.AIR_TEMPERATURE,
+    ClimateVariable.RELATIVE_HUMIDITY,
+    ClimateVariable.WIND_SPEED,
+    ClimateVariable.WIND_DIRECTION,
+    ClimateVariable.SOLAR_IRRADIANCE,
+)
+# Legal time zones differ from solar time by up to about 3.1 hours, in western China.
+MAX_ZONE_DIFFERENCE_H = 3.5
 _TYPICAL = re.compile(r"\bTMY|IWEC|typical", re.IGNORECASE)
 
 
@@ -108,7 +151,8 @@ def read_epw(
         raise InvalidValueError("The time zone of the EPW file is not valid.")
     zone = timezone(timedelta(hours=offset))
 
-    ends = _hours(rows, None)
+    last = max(21, *(_EPW_COLUMNS[v].index for v in variables))
+    ends = _hours(rows, None, last)
     typical = ends is None or bool(_TYPICAL.search(_description(lines[:8])))
     if ends is None:
         if nominal_year is None:
@@ -117,7 +161,7 @@ def read_epw(
                 code="typical_year",
                 hint="State a nominal year. It only labels the hours.",
             )
-        ends = _hours(rows, nominal_year)
+        ends = _hours(rows, nominal_year, last)
     if ends is None:
         raise InvalidValueError(
             "The hours of the file do not follow each other.",
@@ -134,7 +178,15 @@ def read_epw(
         start = first if instantaneous else first - HOUR
         series.append(
             FileSeries(
-                column.name, variable, column.statistic, column.unit, start, 60, values, origin
+                column.name,
+                variable,
+                column.statistic,
+                column.unit,
+                start,
+                60,
+                values,
+                origin,
+                f"EPW field N{column.index}",
             )
         )
         if daily_means and variable is ClimateVariable.AIR_TEMPERATURE:
@@ -145,7 +197,24 @@ def read_epw(
         point=GeographicPoint(latitude, longitude),
         typical_year=typical,
         series=tuple(series),
+        rows_read=len(rows),
+        findings=_findings(typical, offset, longitude),
     )
+
+
+def _findings(typical: bool, offset: float, longitude: float) -> tuple[ImportFinding, ...]:
+    found = []
+    if typical:
+        text = "The file is a typical year. Its dates are nominal, and it describes no real period."
+        found.append(ImportFinding(FindingCode.TYPICAL_YEAR, text))
+    difference = (offset - longitude / 15 + 12) % 24 - 12
+    if abs(difference) > MAX_ZONE_DIFFERENCE_H:
+        text = (
+            f"The time zone of the file differs by {abs(difference):.1f} hours from the solar time "
+            "of its longitude. Its place or its time zone is probably wrong."
+        )
+        found.append(ImportFinding(FindingCode.TIME_ZONE_MISMATCH, text))
+    return tuple(found)
 
 
 def _description(header: list[str]) -> str:
@@ -153,11 +222,11 @@ def _description(header: list[str]) -> str:
     return "\n".join(x for x in header if x.upper().startswith(("LOCATION", "COMMENTS")))
 
 
-def _hours(rows: list[tuple[int, list[str]]], year: int | None) -> list[datetime] | None:
+def _hours(rows: list[tuple[int, list[str]]], year: int | None, last: int) -> list[datetime] | None:
     """Return the end of each hour, or None if the hours do not follow each other."""
     ends = []
     for line, row in rows:
-        if len(row) < 22:
+        if len(row) <= last:
             raise InvalidValueError(f"Line {line} of the EPW file has too few columns.")
         numbers = [_number(part, f"Line {line}") for part in row[:4]]
         if any(value % 1 for value in numbers):
@@ -176,8 +245,16 @@ def _hours(rows: list[tuple[int, list[str]]], year: int | None) -> list[datetime
     return ends if ordered else None
 
 
+def _covers_one_hour(line: int, row: list[str]) -> bool:
+    """Tell whether a rain depth fell in one hour. Some rows give the sum of several."""
+    hours = row[_RAIN + 1].strip() if len(row) > _RAIN + 1 else ""
+    return bool(hours) and _number(hours, f"Line {line}") == 1
+
+
 def _epw_value(line: int, row: list[str], column: _Column) -> float | None:
     if not row[column.index].strip():
+        return None
+    if column.index == _RAIN and not _covers_one_hour(line, row):
         return None
     value = _number(row[column.index], f"Line {line}")
     return None if value >= column.missing else value
@@ -202,6 +279,7 @@ def _daily_means(hourly: FileSeries) -> FileSeries:
         1440,
         tuple(days),
         f"{hourly.note}. Mean of the 24 hourly values from 01:00 to 24:00 of each day",
+        hourly.column,
     )
 
 
@@ -212,6 +290,7 @@ class CsvSamples:
     values: tuple[float | None, ...]
     # Times that are absent in the file and became missing samples.
     added_gaps: int
+    rows_read: int
 
 
 _BLANK = {"", "-", "na", "n/a", "nan", "null"}
@@ -289,7 +368,7 @@ def _regular(samples: list[tuple[datetime, float | None]]) -> CsvSamples:
     values: list[float | None] = [None] * count
     for time, value in samples:
         values[(time - start) // interval] = value
-    return CsvSamples(start, interval // MINUTE, tuple(values), count - len(samples))
+    return CsvSamples(start, interval // MINUTE, tuple(values), count - len(samples), len(samples))
 
 
 def _number(text: str, where: str) -> float:

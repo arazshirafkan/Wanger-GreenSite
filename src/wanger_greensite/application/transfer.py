@@ -10,6 +10,7 @@ from wanger_greensite.application.context import Context, check_evidence, softwa
 from wanger_greensite.application.records import require_source
 from wanger_greensite.application.snapshot import contains_synthetic_data
 from wanger_greensite.domain.analysis import InputKind
+from wanger_greensite.domain.climate_files import SourceFile
 from wanger_greensite.domain.entities import InvalidRecord, Project, SiteBoundary
 from wanger_greensite.domain.errors import (
     ConflictError,
@@ -54,6 +55,7 @@ class TransferService:
             project = uow.projects.get(project_id)
             evidence = read(uow.evidence, project_id)
             decisions = read(uow.decisions, project_id)
+            source_files = read(uow.source_files, project_id)
             sites = tuple(
                 SiteExport(
                     site=site,
@@ -61,6 +63,7 @@ class TransferService:
                     observations=read(uow.observations, site.id),
                     assumptions=read(uow.assumptions, site.id),
                     climate_series=read(uow.climate_series, site.id),
+                    climate_imports=read(uow.climate_imports, site.id),
                     scenarios=read(uow.scenarios, site.id),
                     analysis_runs=read(uow.runs, site.id),
                 )
@@ -91,6 +94,7 @@ class TransferService:
             evidence=evidence,
             decisions=decisions,
             sites=sites,
+            source_files=source_files,
             changes=changes,
             invalid_records=tuple(invalid),
         )
@@ -118,6 +122,9 @@ class TransferService:
             uow.projects.add(project)
             for evidence in export.evidence:
                 uow.evidence.add(evidence)
+            for file in export.source_files:
+                file.data()  # Refuses a file that does not match its checksum.
+                uow.source_files.add(file)
             for site in export.sites:
                 self._add_site(uow, project.id, site)
             for decision in export.decisions:
@@ -150,6 +157,8 @@ class TransferService:
         for series in export.climate_series:
             check(series.evidence_ids, series.synthetic)
             uow.climate_series.add(series)
+        for record in export.climate_imports:
+            uow.climate_imports.add(record)
         for scenario in export.scenarios:
             uow.scenarios.add(scenario)
         for run in export.analysis_runs:
@@ -212,12 +221,16 @@ def _check_structure(export: ProjectExport) -> None:
     edited = {project_id}
     scenarios: set[str] = set()
     runs: set[str] = set()
+    files = {f.id: f for f in export.source_files}
+    ids += [f.id for f in export.source_files]
+    owners += [f.project_id for f in export.source_files]
     for s in export.sites:
         records: tuple[_SiteRecord, ...] = (
             *s.boundaries,
             *s.observations,
             *s.assumptions,
             *s.climate_series,
+            *s.climate_imports,
             *s.scenarios,
             *s.analysis_runs,
         )
@@ -233,6 +246,7 @@ def _check_structure(export: ProjectExport) -> None:
             "The boundary revisions are incomplete or not in order.",
         )
         _check_runs(s, evidence)
+        _check_imports(s, files)
     _require(all(_ID.fullmatch(i) for i in ids), "An identifier is not well formed.")
     _require(len(ids) == len(set(ids)), "An identifier is used twice.")
     _require(set(owners) <= {project_id}, "A record names another project.")
@@ -250,6 +264,18 @@ def _check_structure(export: ProjectExport) -> None:
         and _known((r for d in export.decisions for r in d.analysis_run_ids), runs),
         "A record refers to one that is not in the export.",
     )
+
+
+def _check_imports(export: SiteExport, files: dict[str, SourceFile]) -> None:
+    series = {c.id for c in export.climate_series}
+    for record in export.climate_imports:
+        file = files.get(record.file_id)
+        _require(
+            file is not None
+            and (file.sha256, file.size_bytes) == (record.sha256, record.size_bytes)
+            and {x.series_id for x in record.series} <= series,
+            "An import record does not match its file or its series.",
+        )
 
 
 def _check_runs(export: SiteExport, evidence: set[str]) -> None:

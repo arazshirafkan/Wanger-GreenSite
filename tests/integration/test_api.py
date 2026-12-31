@@ -424,8 +424,8 @@ def test_weather_file_gives_degree_days(client: TestClient, project_id: str, sit
         "synthetic": True,
         "evidence_ids": [evidence],
     }
-    stored = post(client, f"/sites/{site_id}/climate-files/epw", body)
-    assert [s["interval_minutes"] for s in stored] == [60, 1440, 60, 60, 60]
+    stored = post(client, f"/sites/{site_id}/climate-files/epw", body)["series"]
+    assert [s["interval_minutes"] for s in stored] == [60, 1440, 60, 60, 60, 60]
     assert "SHA-256" in stored[0]["transformations"][0]["description"]
     base = {"magnitude": 18, "unit": "degC"}
     request = {"method_ids": ["climate-summary"], "heating_base": base}
@@ -445,7 +445,7 @@ def test_weather_file_gives_degree_days(client: TestClient, project_id: str, sit
     typical = body | {"content": epw(source="TMY3"), "classification": "measured"}
     answer = post(client, f"/sites/{site_id}/climate-files/epw", typical, 422)
     assert "typical year" in answer["error"]["message"]
-    assert client.get(f"/api/v1/sites/{site_id}/climate-series").json()["total"] == 5
+    assert client.get(f"/api/v1/sites/{site_id}/climate-series").json()["total"] == 6
 
     table = {
         "content": "time;T\n2026-01-01 00:00;1,5\n2026-01-03 00:00;2",
@@ -461,7 +461,7 @@ def test_weather_file_gives_degree_days(client: TestClient, project_id: str, sit
         "synthetic": True,
         "evidence_ids": [evidence],
     }
-    (series,) = post(client, f"/sites/{site_id}/climate-files/csv", table)
+    (series,) = post(client, f"/sites/{site_id}/climate-files/csv", table)["series"]
     assert (series["start"], series["values"]) == ("2026-01-01T00:00:00-03:30", [1.5, 2])
 
 

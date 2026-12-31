@@ -15,6 +15,7 @@ from wanger_greensite.domain.analysis import (
     OutputDefinition,
     ValidationStatus,
 )
+from wanger_greensite.domain.climate_files import implausible_count
 from wanger_greensite.domain.entities import ClimateSeries, ClimateVariable, SampleStatistic
 from wanger_greensite.domain.geometry import GeographicPoint
 from wanger_greensite.domain.quality import FlagCode, QualityFlag
@@ -372,13 +373,17 @@ _SUMMARY_UNITS = {
     ClimateVariable.WIND_SPEED: Unit.METRE_PER_SECOND,
     ClimateVariable.SOLAR_IRRADIANCE: Unit.WATT_PER_SQUARE_METRE,
     ClimateVariable.PRECIPITATION: Unit.MILLIMETRE,
+    ClimateVariable.WIND_DIRECTION: Unit.DEGREE,
+    ClimateVariable.DEW_POINT_TEMPERATURE: Unit.CELSIUS,
+    ClimateVariable.DIRECT_NORMAL_IRRADIANCE: Unit.WATT_PER_SQUARE_METRE,
+    ClimateVariable.DIFFUSE_HORIZONTAL_IRRADIANCE: Unit.WATT_PER_SQUARE_METRE,
 }
 
 
 class ClimateSummaryEngine:
     method = AnalysisMethod(
         id="climate-summary",
-        version="2.0",
+        version="2.1",
         name="Climate series summary",
         category="climate",
         description=(
@@ -427,6 +432,9 @@ def _summarize(series: ClimateSeries, inputs: AnalysisInputs) -> list[IndicatorO
     flags: tuple[QualityFlag, ...] = (
         () if complete else (QualityFlag(FlagCode.INCOMPLETE, gap.explanation),)
     )
+    if count := implausible_count(series):
+        text = f"{count} samples lie outside the fixed limits of the WMO guidelines."
+        flags += (QualityFlag(FlagCode.IMPLAUSIBLE_VALUES, text),)
     flags += _distance_flags(series, inputs.location)
 
     values: dict[str, IndicatorValue] = {
@@ -434,6 +442,12 @@ def _summarize(series: ClimateSeries, inputs: AnalysisInputs) -> list[IndicatorO
     }
     if series.statistic is SampleStatistic.TOTAL:
         values["series_total"] = Quantity(sum(present), unit) if complete else gap
+    elif series.variable is ClimateVariable.WIND_DIRECTION:
+        # The mean of 359 and 1 degrees is not 180. See the method wind-summary.
+        circular = Unknown(
+            UnknownReason.NOT_APPLICABLE, "Directions have no arithmetic mean or extremes."
+        )
+        values["series_mean"] = values["series_minimum"] = values["series_maximum"] = circular
     elif present:
         values["series_mean"] = Quantity(sum(present) / len(present), unit)
         values["series_minimum"] = Quantity(min(present), unit)

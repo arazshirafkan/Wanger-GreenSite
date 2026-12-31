@@ -21,6 +21,7 @@ from wanger_greensite.domain.analysis import (
     RunStatus,
     ValidationStatus,
 )
+from wanger_greensite.domain.climate_files import FileFormat, ImportedSeries, ImportFinding
 from wanger_greensite.domain.entities import (
     ClimateVariable,
     EvidenceType,
@@ -158,6 +159,7 @@ class EvidenceView(View):
     transformations: tuple[TransformationStep, ...]
     file: FileMetadata | None
     supersedes_id: str | None
+    dataset_version: str | None
     created_at: datetime
 
 
@@ -218,6 +220,29 @@ class ClimateSeriesView(View):
     transformations: tuple[TransformationStep, ...]
     synthetic: bool
     created_at: datetime
+
+
+class ClimateImportView(View):
+    """The record of an import. The file itself has its own address."""
+
+    id: str
+    site_id: str
+    file_name: str | None
+    format: FileFormat
+    encoding: str
+    sha256: str
+    size_bytes: int
+    software: str
+    options: tuple[str, ...]
+    rows_read: int
+    series: tuple[ImportedSeries, ...]
+    findings: tuple[ImportFinding, ...]
+    created_at: datetime
+
+
+class ImportOutcomeView(View):
+    record: ClimateImportView
+    series: tuple[ClimateSeriesView, ...]
 
 
 class ScenarioView(View):

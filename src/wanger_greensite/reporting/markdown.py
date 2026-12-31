@@ -275,6 +275,21 @@ def _inputs(r: SiteReport) -> list[str]:
         ]
         for c in r.climate_series
     ]
+    imports = [
+        [
+            _user(i.file_name),
+            _code(i.format),
+            f"`{i.sha256}`",
+            _time(i.created_at),
+            _t("{0} rows, {1}", i.rows_read, i.encoding),
+            "<br>".join(
+                (f"{escape(f.series)}: " if f.series else "") + _said(f.explanation)
+                for f in i.findings
+            )
+            or _t("none"),
+        ]
+        for i in r.climate_imports
+    ]
     parameters = [
         [
             escape(s.name) + (_synthetic() if s.synthetic else ""),
@@ -302,6 +317,13 @@ def _inputs(r: SiteReport) -> list[str]:
             ),
             series,
             "None supplied.",
+        ),
+        "### " + _t("Imported climate files"),
+        "",
+        *_table(
+            _heads("File", "Format", "SHA-256", "Time", "Read", "Findings"),
+            imports,
+            "None imported.",
         ),
         "### " + _t("Scenario parameters (all assumed)"),
         "",
