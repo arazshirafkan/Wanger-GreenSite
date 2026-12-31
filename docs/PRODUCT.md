@@ -67,6 +67,10 @@ Before committing substantial design effort, understand the site's constraints a
 5. **Usability:** non-specialists can understand warnings without mistaking them for professional certification.
 6. **Extensibility:** additional climate, energy, cost, carbon, and regulatory modules can be added without coupling the core domain to one vendor.
 
+## Current state
+
+Version 1.0.0-rc1 covers steps 1, 2, and 4 to 8 of the workflow, through the API and the command line. Step 3 is not implemented: users supply all data. The user hypothesis has not been tested.
+
 ## Success criteria for the first usable slice
 
 A reviewer can create a site record, validate its basic geometry and coordinate reference, attach a provenance record to an input dataset, calculate at least one explicitly bounded deterministic indicator, and inspect a report payload that exposes units, method/version, source, assumptions, and limitations.

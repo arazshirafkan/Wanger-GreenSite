@@ -1,0 +1,7 @@
+{
+  "source_name": "Synthetic weather example",
+  "evidence_type": "dataset",
+  "synthetic": true,
+  "provider": "Wanger GreenSite examples",
+  "quality_notes": "Invented numbers. No station measured them."
+}

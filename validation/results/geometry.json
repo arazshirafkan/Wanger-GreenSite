@@ -1,0 +1,45 @@
+{
+ "greensite": "1.0.0rc1",
+ "reference": "geographiclib 2.2.1",
+ "pyproj": "3.8.0",
+ "seed": 20261231,
+ "skipped_at_the_antimeridian": 0,
+ "relative_errors": {
+  "single ring": {
+   "area": {
+    "count": 1000,
+    "mean": 1.9325470212994133e-10,
+    "max": 2.486835937176579e-08
+   },
+   "perimeter": {
+    "count": 1000,
+    "mean": 1.9351409363821403e-13,
+    "max": 8.070322188302725e-12
+   }
+  },
+  "with a hole": {
+   "area": {
+    "count": 1000,
+    "mean": 3.258938017225432e-10,
+    "max": 2.084964800808109e-08
+   },
+   "perimeter": {
+    "count": 1000,
+    "mean": 2.399416221265938e-13,
+    "max": 1.2809309168915206e-11
+   }
+  },
+  "two parts": {
+   "area": {
+    "count": 1000,
+    "mean": 1.8580397875833654e-10,
+    "max": 1.407560112909323e-08
+   },
+   "perimeter": {
+    "count": 1000,
+    "mean": 1.6519485779298293e-13,
+    "max": 1.3711254354120683e-11
+   }
+  }
+ }
+}

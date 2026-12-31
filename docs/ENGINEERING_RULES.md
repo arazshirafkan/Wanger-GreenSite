@@ -51,11 +51,16 @@ Update docs and examples when behavior or contracts change. Review the final dif
 
 ## Baseline quality commands
 
-Once project configuration exists, CI and contributors should use the repository's documented equivalents of:
+CI and contributors use these commands (setup details are in `docs/LOCAL_DEVELOPMENT.md`):
 
-- `uv sync --dev`
+- `uv sync --locked --extra dev`
 - `uv run ruff check .`
 - `uv run ruff format --check .`
+- `uv run mypy`
 - `uv run pytest`
+- `uv build`
+- `python3 scripts/check_wheel.py dist/*.whl`
 
-Add type checking only when configured and enforced consistently.
+CI also checks dependencies with pip-audit and the source with Bandit.
+
+mypy runs in strict mode on the package. Do not relax it for new code.

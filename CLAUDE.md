@@ -2,7 +2,7 @@
 
 ## Mission
 
-Build Wanger GreenSite as an evidence-driven site-feasibility and sustainable-building decision-support platform. The current milestone is the Site Feasibility Foundation, not the entire long-term product vision.
+Build Wanger GreenSite as an evidence-driven site-feasibility and sustainable-building decision-support platform. The current milestone is the Site Feasibility Foundation, not the entire long-term product vision. Version 1.0.0-rc1 implements it; `docs/release/ACCEPTANCE.md` lists what is still open.
 
 ## Read first
 
@@ -15,7 +15,8 @@ Before making changes, read:
 5. `docs/ENGINEERING_RULES.md`
 6. `docs/DATA_POLICY.md`
 7. `docs/SAFETY_BOUNDARIES.md`
-8. All relevant records in `docs/decisions/`
+8. `docs/INTEGRATION_AND_COMPETITIVE_STRATEGY.md`
+9. All relevant records in `docs/decisions/`
 
 Also inspect the actual repository state, git status, existing tests, configuration, and recent history. Do not assume the repository matches an earlier prompt.
 

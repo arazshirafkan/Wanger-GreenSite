@@ -24,6 +24,17 @@ Unless separately validated and legally authorized, the product must not claim t
 - Avoid a single opaque “sustainability score” that hides trade-offs.
 - Do not let generated narrative override numerical validation or source evidence.
 
+## Words for the strength of a finding
+
+| Word | Meaning |
+| --- | --- |
+| Strongly supported | Follows directly from the stored records or from a rule of this project. It is not a certainty. |
+| Conditional | Rests on a calculated result. It holds only for the listed inputs and assumptions. |
+| Preliminary | Rests on a result whose inputs have no source, or on incomplete information |
+| Unsupported | The available information does not support a conclusion |
+
+A finding that uses synthetic data also says so.
+
 ## Human review
 
 High-impact decisions must identify the appropriate professional review, such as a licensed architect, structural/civil engineer, geotechnical engineer, energy modeller, environmental specialist, or local planning professional.

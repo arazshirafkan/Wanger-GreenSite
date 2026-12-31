@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed foundation architecture. These choices are intentionally small and should be revisited through architecture decision records as evidence and implementation needs emerge.
+Implemented for V1, except where marked below. Changes go through architecture decision records.
 
 ## Architectural style
 
@@ -75,6 +75,41 @@ Contains provider clients, persistence implementations, file import/export, obse
 
 CLI, API, and UI are delivery mechanisms. They call application use cases and must not own engineering calculations.
 
+## Implemented structure
+
+| Package | Contents | May import |
+| --- | --- | --- |
+| `domain` | Entities, value objects, result and comparison contracts | standard library only |
+| `ports` | Persistence, geospatial, clock, and identifier interfaces | `domain` |
+| `analysis` | Engine contract and the built-in methods | `domain` |
+| `application` | Use cases | `domain`, `ports`, `analysis`, `reporting` |
+| `reporting` | Report contract and Markdown rendering | `domain` |
+| `adapters` | pyproj and Shapely processing; GeoJSON | `domain`, `ports` |
+| `infrastructure` | Database, migrations, settings | any inner layer |
+| `interfaces` | HTTP API, command line, demo | any layer |
+| `bootstrap.py` | Connects use cases to adapters | any layer |
+
+`tests/unit/test_architecture.py` enforces the import rules for the first six packages.
+
+An external engine is added by implementing `AnalysisEngine` in `analysis/contracts.py`. It maps its output to Wanger's `IndicatorOutput`; the workflow then adds method version, input and evidence references, classification, and quality flags.
+
+`interfaces/views.py` defines the API responses, so stored records can change without changing the API.
+
+## Updates and transactions
+
+Each use case is one transaction. An error rolls everything back.
+
+- **Versions:** projects, sites, and assumptions have a version. An update names the version it is based on. Changes to different fields are merged. A change to a field that someone else changed since is refused with `version_conflict`. Every update is kept in a change history.
+- **SQLite:** a writer takes the write lock at the start (`BEGIN IMMEDIATE`), so writers run one after another. Readers see one consistent state through the write-ahead log. A writer that waits too long gets `busy`, and nothing is stored.
+- **PostgreSQL:** an update locks its row (`SELECT ... FOR UPDATE`). Reports use `REPEATABLE READ`.
+- **Analyses** run without a lock. The run is stored as `running` first and completed afterwards.
+
+## Invalid stored records
+
+A record is checked again when it is read. If it breaks a rule, it is never used or silently dropped: lists, reports, and exports name it with the reason, and analyses that need it are blocked. Other records are unaffected.
+
+Not implemented: provider ports for climate, terrain, maps, or file storage. No V1 use case needs them.
+
 ## Data flow
 
 Input -> validation -> provenance registration -> normalization with units/CRS -> application use case -> versioned method -> result with quality/uncertainty -> report projection.
@@ -92,7 +127,15 @@ A failed or incomplete upstream step must produce an explicit failure or warning
 
 ## Integration strategy
 
-Prefer open standards and stable interfaces. Evaluate IFC, GeoJSON, GeoPackage, CSV, and documented APIs according to the actual exchange need. Integrate mature simulation engines where appropriate; do not claim equivalence to them without benchmark and validation work.
+The governing strategy is documented in `docs/INTEGRATION_AND_COMPETITIVE_STRATEGY.md` and ADR 0002.
+
+Wanger owns the canonical domain contracts, evidence/provenance, orchestration, normalization, scenario comparison, and decision/report workflow. Specialist engines and datasets are integrated through narrow, replaceable ports/adapters when their technical, licensing, commercial, cost, privacy, and validation conditions are acceptable.
+
+Use open and portable standards such as IFC, GeoJSON, GeoPackage, and CSV where appropriate. Provider-specific payloads must remain at adapter boundaries. Normalization must preserve method/engine identity and version, units, assumptions, coverage, provenance, quality, uncertainty, and limitations; never imply that different methods are interchangeable merely because their outputs share a unit.
+
+Design for graceful degradation and provider substitution where feasible. Every strategically important integration needs a documented fallback/export/exit path. API access alone does not grant commercial embedding, redistribution, or resale rights.
+
+Phase 0 may propose minimal ports and canonical contracts but must not implement speculative adapters, plugin frameworks, external calls, credentials, or paid integrations.
 
 ## Explicit non-goals
 

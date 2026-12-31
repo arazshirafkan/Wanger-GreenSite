@@ -1,0 +1,16 @@
+{
+  "name": "Synthetic week of daily means",
+  "variable": "air_temperature",
+  "statistic": "mean",
+  "unit": "degC",
+  "start": "2026-01-05T00:00:00+01:00",
+  "interval_minutes": 1440,
+  "values": [2.0, 4.0, null, 1.0, 0.0, -1.0, 3.0],
+  "classification": "synthetic",
+  "evidence_ids": [],
+  "measurement_location": "Synthetic; no real station",
+  "measurement_point": { "latitude": 51.05, "longitude": 9.05 },
+  "measurement_height": { "magnitude": 2, "unit": "m" },
+  "aggregation_method": "Invented daily means",
+  "uncertainty": { "kind": "standard", "value": { "magnitude": 0.3, "unit": "K" } }
+}

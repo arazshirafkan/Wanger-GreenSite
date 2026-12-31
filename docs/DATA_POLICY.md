@@ -35,6 +35,10 @@ Every material input/result must be classified as one of:
 
 These labels must survive normalization, calculation, storage, and reporting.
 
+In V1, classification is the statement of the person who enters the record. GreenSite checks that it fits the linked evidence, not that it is true.
+
+A calculated value is classified from its inputs, as defined in ADR 0005. It is never measured or observed.
+
 ## Quality and uncertainty
 
 Quality flags should communicate relevant limitations such as missing, stale, low-resolution, interpolated, extrapolated, conflicting, or unverified data.
@@ -56,4 +60,4 @@ Synthetic fixtures must be visibly labelled in code, tests, sample reports, and 
 
 ## Data security
 
-Minimize personal and project-sensitive information. Do not store secrets in source control. Any future user/site data storage requires a separate security, retention, access-control, and deletion design.
+Minimize personal and project-sensitive information. Do not store secrets in source control. `docs/SECURITY.md` defines retention and deletion for local use. Shared or hosted storage needs a separate security and access-control design.
