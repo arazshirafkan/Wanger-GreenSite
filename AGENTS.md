@@ -58,6 +58,7 @@ Every derived result must be reproducible from recorded inputs and method/versio
 - Add tests for normal, boundary, invalid, missing, and uncertain inputs.
 - Test units, coordinate reference systems, time zones, and numeric edge cases explicitly when relevant.
 - Use deterministic fixtures. Synthetic fixtures must be labelled synthetic.
+- Changes to stored records need a migration. Changes to the API need an updated `docs/openapi.json`.
 - Do not weaken or delete tests to obtain a green build without an approved reason.
 - Review the diff and report exact test commands and outcomes.
 

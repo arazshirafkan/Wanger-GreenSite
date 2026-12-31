@@ -59,5 +59,8 @@ CI and contributors use these commands (setup details are in `docs/LOCAL_DEVELOP
 - `uv run mypy`
 - `uv run pytest`
 - `uv build`
+- `python3 scripts/check_wheel.py dist/*.whl`
+
+CI also checks dependencies with pip-audit and the source with Bandit.
 
 mypy runs in strict mode on the package. Do not relax it for new code.

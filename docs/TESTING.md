@@ -4,8 +4,8 @@
 
 ```bash
 uv run pytest                      # everything
-uv run pytest tests/unit           # domain, geometry, and architecture rules
-uv run pytest tests/integration    # workflows, database, API, and reports
+uv run pytest tests/unit           # domain, geometry, local time, architecture, and documentation
+uv run pytest tests/integration    # workflows, database, API, command line, and reports
 uv run pytest tests/reference      # methods against independent references
 ```
 
@@ -17,23 +17,29 @@ uv run pytest tests/reference      # methods against independent references
 
 ## PostgreSQL
 
-PostgreSQL tests are skipped unless you provide an **empty, disposable** database. The tests drop their tables afterwards.
+PostgreSQL tests are skipped unless you provide an **empty, disposable** database. The tests drop their tables.
 
 ```bash
 GREENSITE_TEST_POSTGRES_URL=postgresql+psycopg://user@localhost/scratch \
-  uv run --with 'psycopg[binary]' pytest tests/integration/test_database.py
+  uv run --with 'psycopg[binary]' pytest
 ```
 
-CI does not run them.
+CI runs them with PostgreSQL 16 on every supported Python version.
 
-## Reference values
+## Special files
 
-Solar values were generated with pvlib 0.16.2, which is not a dependency. The wider comparison can be repeated with `artifacts/greensite-v1-audit/verify_solar.py`. Do not change a reference value to make a test pass; find the cause first.
+- `tests/data/v0_1_0_demo.sql` is a synthetic database written by version 0.1.0. It tests the upgrade.
+- `docs/openapi.json` is the API contract. After an intended change, run `uv run python scripts/write_openapi.py` and review the difference.
+- `scripts/check_wheel.py` installs a built wheel in a new environment and uses it.
+
+## Outside comparisons
+
+`validation/README.md` explains the comparisons with pvlib, Astropy, and geographiclib, and the concurrency check. They are too slow, or need too many packages, for the test suite. Do not change a reference value to make a test pass; find the cause first.
 
 ## Known gaps
 
 - No property-based or fuzz tests.
-- No load or large-project tests, and only one concurrency test.
+- No load or large-project tests.
 - No tests on Windows or macOS.
 - No comparison with surveyed boundaries.
 - No coverage threshold.

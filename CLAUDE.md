@@ -2,7 +2,7 @@
 
 ## Mission
 
-Build Wanger GreenSite as an evidence-driven site-feasibility and sustainable-building decision-support platform. The current milestone is the Site Feasibility Foundation, not the entire long-term product vision.
+Build Wanger GreenSite as an evidence-driven site-feasibility and sustainable-building decision-support platform. The current milestone is the Site Feasibility Foundation, not the entire long-term product vision. Version 1.0.0-rc1 implements it; `docs/release/ACCEPTANCE.md` lists what is still open.
 
 ## Read first
 

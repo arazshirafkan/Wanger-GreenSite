@@ -3,7 +3,7 @@
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/); CI pins the version in `.github/workflows/ci.yml`.
-- Python 3.12+. `.python-version` selects 3.12, the version CI uses; uv downloads it if it is not installed.
+- Python 3.12, 3.13, or 3.14. `.python-version` selects 3.12; CI tests all three. uv downloads it if it is not installed.
 
 No external service, API key, database, or paid account is required for the foundation.
 
@@ -23,6 +23,7 @@ uv run ruff format --check .
 uv run mypy
 uv run pytest
 uv build
+python3 scripts/check_wheel.py dist/*.whl
 ```
 
 Tests run against the installed package, so run the setup command first. `uv build` writes to `dist/`, which is not committed.
@@ -30,17 +31,24 @@ Tests run against the installed package, so run the setup command first. `uv bui
 ## Running
 
 ```bash
-uv run greensite serve --port 8000
-uv run greensite migrate
-uv run greensite demo --output reports/generated
+uv run greensite init                               # create or update the database
+uv run greensite demo --output reports/generated    # a SYNTHETIC project, analyses, and reports
+uv run greensite serve --port 8000                  # API on this computer
 ```
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `GREENSITE_DATABASE_URL` | `sqlite:///data/local/greensite.db` | SQLAlchemy URL. PostgreSQL needs a separately installed driver such as psycopg. |
+| `GREENSITE_API_DOCS` | off | `1` serves an API page at `/docs`, which loads scripts from a public CDN. |
 | `GREENSITE_CORS_ORIGINS` | empty | Comma-separated browser origins that may call the API. `*` is refused. |
 
-`data/local/` and `reports/generated/` are not committed. `serve` updates the database schema at startup.
+`data/local/` and `reports/generated/` are not committed. `serve` also updates the database schema at startup.
+
+[CLI](CLI.md) shows a complete example: project, site, boundary, analyses, comparison, and report.
+
+## Database changes
+
+Migrations are in `src/wanger_greensite/infrastructure/migrations/`. A change to the shape of a stored record needs one, even if no table changes. Make a copy of the database file before an upgrade.
 
 ## Environment and data
 

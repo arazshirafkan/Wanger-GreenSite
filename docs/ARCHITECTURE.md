@@ -93,6 +93,21 @@ CLI, API, and UI are delivery mechanisms. They call application use cases and mu
 
 An external engine is added by implementing `AnalysisEngine` in `analysis/contracts.py`. It maps its output to Wanger's `IndicatorOutput`; the workflow then adds method version, input and evidence references, classification, and quality flags.
 
+`interfaces/views.py` defines the API responses, so stored records can change without changing the API.
+
+## Updates and transactions
+
+Each use case is one transaction. An error rolls everything back.
+
+- **Versions:** projects, sites, and assumptions have a version. An update names the version it is based on. Changes to different fields are merged. A change to a field that someone else changed since is refused with `version_conflict`. Every update is kept in a change history.
+- **SQLite:** a writer takes the write lock at the start (`BEGIN IMMEDIATE`), so writers run one after another. Readers see one consistent state through the write-ahead log. A writer that waits too long gets `busy`, and nothing is stored.
+- **PostgreSQL:** an update locks its row (`SELECT ... FOR UPDATE`). Reports use `REPEATABLE READ`.
+- **Analyses** run without a lock. The run is stored as `running` first and completed afterwards.
+
+## Invalid stored records
+
+A record is checked again when it is read. If it breaks a rule, it is never used or silently dropped: lists, reports, and exports name it with the reason, and analyses that need it are blocked. Other records are unaffected.
+
 Not implemented: provider ports for climate, terrain, maps, or file storage. No V1 use case needs them.
 
 ## Data flow

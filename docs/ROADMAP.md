@@ -38,6 +38,7 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 - [x] Compare only metrics with defensible methods and sufficient inputs.
 - [x] Make assumptions and trade-offs visible.
 - [x] Prevent unsupported ranking or false precision.
+- [x] Compare only current results, and test the effect of weights.
 - [ ] Confirm with a reviewer that scenario differences are reproducible and understandable.
 
 **Exit gate:** a reviewer can reproduce and understand why scenarios differ.
@@ -45,10 +46,15 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 ## Phase 4 — Report and workflow usability
 
 - [x] Generate a report with sources, dates, methods, assumptions, uncertainty, and limitations.
-- [ ] Add a minimal user workflow after domain and report contracts stabilize.
+- [x] Add a complete command line workflow.
+- [ ] Add a graphical interface. **Deferred:** it needs a separate product decision, and the API contract should be reviewed first.
 - [ ] Conduct usability tests with target users.
 
 **Exit gate:** target users can complete the workflow and correctly interpret its warnings.
+
+## Version 1.0.0-rc1
+
+`docs/release/RELEASE_NOTES_1.0.0-rc1.md` describes the release candidate, and `docs/release/ACCEPTANCE.md` its criteria. A stable 1.0.0 needs the open reviews above, the owner's decision on ADRs 0003 to 0008, and a license.
 
 ## Integration strategy gate
 

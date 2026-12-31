@@ -49,6 +49,31 @@ Value, complexity, and risk are engineering judgements, not measurements.
 | Geotechnical data | High | Unknown | High | Unknown | Professional review | Defer | Defer |
 | Building regulations | High | Unknown | High | High: errors have legal effect | Local professional review | Defer | Defer |
 
+## Status by question
+
+"Not assessed" means that nobody has examined the question for Wanger. No candidate has a commercial agreement.
+
+| Candidate | Technical | Licensing | Commercial | Cost | Exit strategy |
+| --- | --- | --- | --- | --- | --- |
+| Autodesk, Revit | API reported, not tried | UNKNOWN | UNKNOWN | Partly reported | Keep IFC and GeoJSON as the exchange formats |
+| Rhino, Grasshopper | API reported, not tried | UNKNOWN for embedding | UNKNOWN | Partly reported | Same |
+| IFC | Package exists, not tried | LGPL reported, not assessed | Not needed for the format | None reported | Open standard; another reader can replace the package |
+| GIS platforms | Not assessed | UNKNOWN | UNKNOWN | UNKNOWN | Keep GeoJSON import |
+| ERA5 | API reported, not tried | CC-BY reported, not assessed | Not assessed | UNKNOWN | Supplied series work without it |
+| PVGIS | API reported, not tried | Commercial use UNKNOWN | UNKNOWN | Free reported | Supplied series; pvlib or SAM |
+| pvlib | Used in validation only | BSD-3-Clause reported | Not needed | None reported | In-house solar geometry remains |
+| EnergyPlus | API reported, not tried | Extra terms not assessed | Not assessed | None reported | Store inputs in Wanger's own form |
+| Ladybug Tools | Not tried | **AGPL-3.0: no use without legal review and owner approval** | UNKNOWN | UNKNOWN | Use the underlying engines directly |
+| Radiance | Not tried | Own license, not assessed | Not assessed | None reported | Store inputs in Wanger's own form |
+| PVsyst | Command line reported, not tried | UNKNOWN | UNKNOWN | UNKNOWN | pvlib or SAM |
+| NREL SAM | Package exists, not tried | BSD-3-Clause reported | Not needed | None reported | pvlib |
+| One Click LCA | API reported, not tried | UNKNOWN | UNKNOWN | UNKNOWN | Store results with their method, and export them |
+| Geotechnical data, building regulations | Not assessed | UNKNOWN | UNKNOWN | UNKNOWN | Not applicable yet |
+
+## Build and compete
+
+Wanger **builds** its evidence model, orchestration, comparison, decision support, and reports. It **competes** only there, with fragmented manual workflows, and not with the specialist engines above. This is the strategy of ADR 0002, not a market finding.
+
 ## Open questions
 
 1. How far does the AGPL reach if Wanger calls Ladybug Tools as a separate service? This needs legal advice.
