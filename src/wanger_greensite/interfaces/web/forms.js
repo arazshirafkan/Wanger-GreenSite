@@ -31,6 +31,8 @@ function control(field, id) {
               "aria-label": t`${field.label}: unit` }));
     case "utc":
       return h("input", { ...shared, type: "datetime-local" });
+    case "uncertainty":
+      return uncertaintyControl(field, id);
     default:
       return h("input", { ...shared, type: field.type === "number" ? "text" : (field.type ?? "text"), value,
         accept: field.accept, placeholder: field.example, autocomplete: "off",
@@ -38,8 +40,57 @@ function control(field, id) {
   }
 }
 
+/** One number and its kind. The other numbers appear only for the kinds that need them. */
+function uncertaintyControl(field, id) {
+  const main = control({ ...field, type: "quantity" }, id);
+  const part = (name, label, attributes) => h("label", { class: "field" }, label,
+    h("input", { name: `${field.name}:${name}`, autocomplete: "off", ...attributes }));
+  const extra = {
+    expanded: [part("factor", t("Coverage factor k"), { inputmode: "decimal", value: "2" })],
+    interval: [part("upper", t("Upper limit, in the same unit"), { inputmode: "decimal" }),
+      part("meaning", t("What the limits mean"), { placeholder: t("95 % confidence interval") })],
+  };
+  const more = h("div", { class: "tight" });
+  const kinds = [["standard", t("Standard uncertainty")], ["expanded", t("Expanded uncertainty, ±")],
+    ...(field.interval ? [["interval", t("Lower and upper limit of the value")]] : [])];
+  const kind = h("select", { name: `${field.name}:kind`, "aria-label": t`${field.label}: kind` },
+    kinds.map(([value, label]) => option(value, label, "standard")));
+  kind.addEventListener("change", () => more.replaceChildren(...(extra[kind.value] ?? [])));
+  return h("div", { class: "tight" }, kind, main, more);
+}
+
+function readUncertainty(data, field) {
+  const text = data.get(field.name).trim();
+  if (!text) return { kind: "not_stated" };
+  const quantity = (value, label) =>
+    ({ magnitude: parseNumber(value, label), unit: data.get(`${field.name}:unit`) });
+  const value = quantity(text, field.label);
+  switch (data.get(`${field.name}:kind`)) {
+    case "expanded":
+      return { kind: "expanded", half_width: value,
+        coverage_factor: parseNumber(data.get(`${field.name}:factor`), t("Coverage factor k")) };
+    case "interval": {
+      const meaning = data.get(`${field.name}:meaning`).trim();
+      if (!meaning) throw invalid(t`${t("What the limits mean")}: this field is needed.`);
+      return { kind: "interval", lower: value, meaning,
+        upper: quantity(data.get(`${field.name}:upper`), t("Upper limit, in the same unit")) };
+    }
+    default:
+      return { kind: "standard", value };
+  }
+}
+
+/** Fields that few people need, closed at first. */
+export const moreFields = (fields) => ({ type: "more", fields });
+
+const flat = (fields) => fields.flatMap((f) => (f.type === "more" && !(f instanceof Node) ? f.fields : [f]));
+
 function render(field) {
   if (field instanceof Node) return field;
+  if (field.type === "more") {
+    return h("details", { class: "wide more" }, h("summary", {}, t("More details (optional)")),
+      h("div", { class: "fields" }, field.fields.map(render)));
+  }
   const id = `f${++counter}`;
   const help = field.help ? h("span", { class: "help", id: `${id}-help` }, field.help) : null;
   const css = `field ${field.wide || field.type === "area" ? "wide" : ""}`;
@@ -76,7 +127,7 @@ export function parseNumber(text, label) {
 function read(form, fields) {
   const data = new FormData(form);
   const result = {};
-  for (const field of fields) {
+  for (const field of flat(fields)) {
     if (field instanceof Node) continue;
     const text = data.get(field.name);
     switch (field.type) {
@@ -94,6 +145,9 @@ function read(form, fields) {
         break;
       case "utc":
         result[field.name] = text ? `${text.length === 16 ? `${text}:00` : text}Z` : null;
+        break;
+      case "uncertainty":
+        result[field.name] = readUncertainty(data, field);
         break;
       case "quantity":
         result[field.name] = text.trim()
@@ -176,5 +230,13 @@ export const evidenceField = (evidence, name = "evidence_ids", value = []) => ({
   options: evidence.map((e) => [e.id, e.source_name + (e.synthetic ? t(" (synthetic)") : "")]),
   none: t("No source is registered yet. Add one on the project page."),
 });
+
+/** Two numbers that only make sense together, as a point or null. */
+export function point(latitude, longitude) {
+  if ((latitude === null) !== (longitude === null)) {
+    throw invalid(t("Enter both latitude and longitude, or neither."));
+  }
+  return latitude === null ? null : { latitude, longitude };
+}
 
 export const standard = (value) => (value ? { kind: "standard", value } : { kind: "not_stated" });

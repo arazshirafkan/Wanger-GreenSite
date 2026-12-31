@@ -88,9 +88,10 @@ export function uncertainty(value) {
     case "standard":
       return t`Standard ${quantity(value.value)}`;
     case "expanded":
-      return `±${quantity(value.half_width)} (k = ${number(value.coverage_factor)})`;
+      return fixed(`±${quantity(value.half_width)} (k = ${number(value.coverage_factor)})`);
     case "interval":
-      return t`${quantity(value.lower)} to ${quantity(value.upper)}`;
+      return [t`${quantity(value.lower)} to ${quantity(value.upper)}`,
+        h("div", { class: "soft small" }, value.meaning)];
     case "method_error_bound":
       return t`Method error up to ${quantity(value.half_width)}`;
     case "not_propagated":

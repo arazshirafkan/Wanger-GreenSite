@@ -181,8 +181,6 @@ export const FA = {
     "EPSG:4326 یعنی طول و عرض جغرافیایی. نقشهٔ برداشت دستگاه خودش را ذکر می‌کند، مانند EPSG:25832. اگر نمی‌دانید، خالی بگذارید.",
   "How it is known": "چگونه به دست آمده",
   "Position uncertainty": "عدم قطعیت موقعیت",
-  "Standard uncertainty of each coordinate. Fill it in only if the source states it.":
-    "عدم قطعیت استاندارد هر مختصه. فقط اگر منبع آن را ذکر کرده وارد کنید.",
   "Save boundary": "ذخیرهٔ مرز",
   "Check only, not saved yet": "فقط بررسی شد، هنوز ذخیره نشده",
   "The shape is valid, but it has no measures without a coordinate system.":
@@ -222,7 +220,7 @@ export const FA = {
   "Start of the first sample": "شروع نمونهٔ اول",
   "UTC offset of the start": "اختلاف زمان شروع با UTC",
   "Such as +01:00. Climate data normally keeps one offset all year.":
-    "مانند +01:00. دادهٔ اقلیمی معمولاً در تمام سال یک اختلاف ثابت دارد.",
+    "مانند \u2066+01:00\u2069. دادهٔ اقلیمی معمولاً در تمام سال یک اختلاف ثابت دارد.",
   "Minutes between samples": "فاصلهٔ نمونه‌ها به دقیقه",
   "Where it was measured": "محل اندازه‌گیری",
   "Data from a station elsewhere is marked as such.": "دادهٔ ایستگاهی در جای دیگر با همین عنوان مشخص می‌شود.",
@@ -230,7 +228,7 @@ export const FA = {
   "One per line, or separated by commas or semicolons. Leave a line empty for a missing sample.":
     "هر خط یک نمونه، یا جداشده با ویرگول یا نقطه‌ویرگول لاتین. برای نمونهٔ ناموجود خط را خالی بگذارید.",
   "Add climate series": "افزودن سری اقلیمی",
-  "Write the UTC offset like +01:00.": "اختلاف با UTC را مانند +01:00 بنویسید.",
+  "Write the UTC offset like +01:00.": "اختلاف با UTC را مانند \u2066+01:00\u2069 بنویسید.",
   "Climate series added.": "سری اقلیمی اضافه شد.",
   "Choose a file.": "یک فایل انتخاب کنید.",
   "Weather file (EPW)": "فایل آب‌وهوا (EPW)",
@@ -411,6 +409,37 @@ export const FA = {
   "Skip to content": "رفتن به محتوا",
   "For early screening by one person on this computer. Results are not a survey, a design, or an approval.":
     "برای بررسی اولیه، توسط یک نفر روی همین رایانه. نتایج جای نقشه‌برداری، طراحی یا مجوز را نمی‌گیرند.",
+  "Coverage factor k": "ضریب پوشش k",
+  "Upper limit, in the same unit": "حد بالا، با همان واحد",
+  "What the limits mean": "معنای این حدها",
+  "95 % confidence interval": "بازهٔ اطمینان 95 %",
+  "Expanded uncertainty, ±": "عدم قطعیت گسترده، ±",
+  "Lower and upper limit of the value": "حد پایین و بالای مقدار",
+  "{0}: kind": "{0}: نوع",
+  "More details (optional)": "جزئیات بیشتر (اختیاری)",
+  "Of each coordinate. Fill it in only if the source states it.":
+    "برای هر مختصه. فقط اگر منبع آن را ذکر کرده وارد کنید.",
+  "Only if the source states it. For temperatures in K, except for limits.":
+    "فقط اگر منبع آن را ذکر کرده باشد. برای دما به K، مگر برای حد پایین و بالا.",
+  "Latitude of the station": "عرض جغرافیایی ایستگاه",
+  "Longitude of the station": "طول جغرافیایی ایستگاه",
+  "Height above ground": "ارتفاع از سطح زمین",
+  "Uncertainty of each sample": "عدم قطعیت هر نمونه",
+  "How the samples were formed": "نمونه‌ها چگونه به دست آمده‌اند",
+  "For example: mean of ten-minute values.": "مثلاً: میانگین مقدارهای ده‌دقیقه‌ای.",
+  "Source file": "فایل منبع",
+  "The file stays on your computer. Its name, size, and SHA-256 checksum are stored, so that it can be recognized later.":
+    "فایل روی رایانهٔ شما می‌ماند. نام، اندازه و اثرانگشت SHA-256 آن ذخیره می‌شود تا بعداً قابل شناسایی باشد.",
+  "Processing steps": "مراحل پردازش",
+  "What was done to the data before you entered it. One step per line, in order.":
+    "پیش از وارد کردن، چه کاری روی داده انجام شده است. هر مرحله در یک خط و به ترتیب.",
+  "Data starts at (UTC)": "شروع داده (UTC)",
+  "Data ends at (UTC)": "پایان داده (UTC)",
+  "Resolution": "دقت تفکیک",
+  "For example: 1 m grid, or hourly.": "مثلاً: شبکهٔ 1 متری یا ساعتی.",
+  "Original units": "واحدهای اصلی",
+  "Replaces the source": "جایگزین منبع",
+  "{0} bytes": "{0} بایت",
 
   // Codes, names, and fixed explanations of the server
   "Accepted": "پذیرفته‌شده",
