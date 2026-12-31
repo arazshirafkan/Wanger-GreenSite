@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "claude/greensite-v1-release-candidate"]
+    branches: ["main", "claude/greensite-v1-release-candidate", "claude/greensite-local-ui"]
   pull_request:
     branches: ["main"]
 
@@ -73,6 +73,24 @@ jobs:
       - run: uv sync --locked --extra dev
       - name: Run all tests, on SQLite and PostgreSQL
         run: uv run --with 'psycopg[binary]==3.*' pytest
+
+  browser:
+    name: Web interface in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked --extra dev
+      - name: Install the browser
+        run: uv run --with 'playwright==1.*' playwright install --with-deps chromium
+      - name: Use the interface like a person does
+        run: uv run --with 'playwright==1.*' pytest tests/browser
 
   security:
     name: Dependency and code security

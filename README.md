@@ -38,9 +38,9 @@ The first milestone is not a full BIM authoring tool, structural design system, 
 - **Comparison:** scenarios side by side, using only current and compatible results, with optional scores from weights you state and a check of how much the weights matter.
 - **History:** every execution stays on record and is shown as current, stale, or superseded.
 - **Decision support and reports:** rule-based findings with their basis, and JSON and Markdown reports.
-- **Interfaces:** a local HTTP API and a command line tool for the whole workflow, including export, import, and deletion.
+- **Interfaces:** a web interface on your own computer, a local HTTP API and a command line tool for the whole workflow, including export, import, and deletion.
 
-GreenSite does **not** calculate energy demand, daylight, irradiation, PV yield, embodied carbon, flood risk, ground conditions, or zoning compliance. Requests for these return an explicit blocked state. No external service is connected, and there is no graphical interface.
+GreenSite does **not** calculate energy demand, daylight, irradiation, PV yield, embodied carbon, flood risk, ground conditions, or zoning compliance. Requests for these return an explicit blocked state. No external service is connected.
 
 ## Quick start
 
@@ -48,7 +48,7 @@ GreenSite does **not** calculate energy demand, daylight, irradiation, PV yield,
 uv sync --locked --extra dev
 uv run greensite demo    # writes a SYNTHETIC example report to reports/generated/
 uv run greensite init    # creates your local database
-uv run greensite serve   # API at http://127.0.0.1:8000/api/v1
+uv run greensite serve   # then open http://127.0.0.1:8000 in a browser
 ```
 
 `docs/CLI.md` has a complete example, from project to report. The server has no authentication and must stay on your own computer.
@@ -68,6 +68,7 @@ uv run greensite serve   # API at http://127.0.0.1:8000/api/v1
 - `docs/DOMAIN_MODEL.md` — entities, rules, and relationships.
 - `docs/ANALYSIS_METHODS.md` — formulas, checks, and limits of each method.
 - `docs/SCIENTIFIC_VALIDATION.md` — comparisons with independent software.
+- `docs/WEB_INTERFACE.md` — the web interface: pages, design, and limits.
 - `docs/API.md` — endpoints and examples.
 - `docs/CLI.md` — commands and a complete example.
 - `docs/SECURITY.md` — safeguards and known gaps.

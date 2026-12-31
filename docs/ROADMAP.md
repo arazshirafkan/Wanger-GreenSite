@@ -47,14 +47,14 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 
 - [x] Generate a report with sources, dates, methods, assumptions, uncertainty, and limitations.
 - [x] Add a complete command line workflow.
-- [ ] Add a graphical interface. **Deferred:** it needs a separate product decision, and the API contract should be reviewed first.
+- [x] Add a graphical interface for one user on one computer. The owner authorized it on 2026-12-31.
 - [ ] Conduct usability tests with target users.
 
 **Exit gate:** target users can complete the workflow and correctly interpret its warnings.
 
 ## Version 1.0.0-rc1
 
-`docs/release/RELEASE_NOTES_1.0.0-rc1.md` describes the release candidate, and `docs/release/ACCEPTANCE.md` its criteria. A stable 1.0.0 needs the open reviews above, the owner's decision on ADRs 0003 to 0008, and a license.
+`docs/release/RELEASE_NOTES_1.0.0-rc1.md` describes the release candidate, and `docs/release/ACCEPTANCE.md` its criteria. A stable 1.0.0 needs the open reviews above, the owner's decision on ADRs 0003 to 0009, and a license.
 
 ## Integration strategy gate
 

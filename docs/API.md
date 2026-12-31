@@ -9,6 +9,7 @@ Paths start with `/api/v1`. A change that breaks clients needs a new path versio
 | GET | `/health` | The process answers; states the version |
 | GET | `/ready` | 200 if the database can be used, otherwise 503 |
 | POST, GET | `/projects` | Create, list |
+| POST | `/projects/demo` | Add an example project with SYNTHETIC data |
 | POST | `/projects/import` | Restore an exported project of up to 5 MB; use the command line for larger files |
 | GET, PATCH, DELETE | `/projects/{project_id}` | Read, update, delete with everything in it |
 | GET | `/projects/{project_id}/export` | Every record as JSON |

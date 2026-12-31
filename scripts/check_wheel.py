@@ -41,6 +41,10 @@ with tempfile.TemporaryDirectory() as name:
             try:
                 with opener.open(f"http://127.0.0.1:{PORT}/api/v1/ready") as response:
                     assert json.load(response) == {"ready": True}
+                with opener.open(f"http://127.0.0.1:{PORT}/") as response:
+                    assert b"app.js" in response.read()
+                with opener.open(f"http://127.0.0.1:{PORT}/app/app.js") as response:
+                    assert response.headers["Content-Type"].startswith("text/javascript")
                 break
             except OSError:
                 if attempt == 39:

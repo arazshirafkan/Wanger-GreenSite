@@ -7113,6 +7113,68 @@
     ]
    }
   },
+  "/api/v1/projects/demo": {
+   "post": {
+    "description": "Add an example project. All of its data is SYNTHETIC. Returns its site.",
+    "operationId": "create_demo_project_api_v1_projects_demo_post",
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SiteView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "No such record"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The records conflict, or the database is busy"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The body is too large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "A value is not valid"
+     }
+    },
+    "summary": "Create Demo Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
   "/api/v1/projects/import": {
    "post": {
     "description": "Import a document from the project export. It keeps its identifiers.",
