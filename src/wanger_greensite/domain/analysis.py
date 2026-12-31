@@ -10,7 +10,7 @@ from wanger_greensite.domain.quality import Classification, QualityFlag
 from wanger_greensite.domain.quantities import (
     Dimension,
     Quantity,
-    Uncertainty,
+    ResultUncertainty,
     UncertaintyNotStated,
     Unit,
     Unknown,
@@ -33,6 +33,8 @@ class InputName(StrEnum):
     MAIN_FACADE_AZIMUTH = "main_facade_azimuth"
     WINDOW_HEIGHT = "window_height"
     OVERHANG_DEPTH = "overhang_depth"
+    HEATING_BASE = "heating_base"
+    COOLING_BASE = "cooling_base"
 
 
 class ValidationStatus(StrEnum):
@@ -62,6 +64,14 @@ class AnalysisMethod:
     applicability: str
     validation_status: ValidationStatus
     validation_note: str
+    # Why input uncertainty is or is not carried through.
+    uncertainty_note: str
+    preconditions: tuple[str, ...] = ()
+    error_conditions: tuple[str, ...] = ()
+    optional_inputs: tuple[InputName, ...] = ()
+    supported_geometry: str = "Not used."
+    supported_crs: str = "Not used."
+    units: str = "Any supported unit of the right kind. Values are converted before use."
 
     @property
     def needs_scenario(self) -> bool:
@@ -117,7 +127,7 @@ class AnalysisResult:
     # comparable between scenarios when this is equal.
     context_fingerprint: str
     flags: tuple[QualityFlag, ...] = ()
-    uncertainty: Uncertainty = UncertaintyNotStated()
+    uncertainty: ResultUncertainty = UncertaintyNotStated()
     # Distinguishes several results for one indicator, e.g. one per series.
     subject: str | None = None
 
@@ -127,7 +137,14 @@ class AnalysisResult:
 
 
 class RunStatus(StrEnum):
-    SUCCESS = "success"
+    """Progress and outcome. Whether results are still valid is ``Currency``.
+
+    Runs execute immediately, so there is no queued state. A run that stays
+    ``running`` was interrupted.
+    """
+
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
     PARTIAL = "partial"
     BLOCKED = "blocked"
     FAILED = "failed"
@@ -135,6 +152,7 @@ class RunStatus(StrEnum):
 
 class BlockerCode(StrEnum):
     MISSING_INPUT = "missing_input"
+    INVALID_INPUT = "invalid_input"
     UNSUPPORTED_ANALYSIS = "unsupported_analysis"
     NOT_APPLICABLE = "not_applicable"
     EXECUTION_ERROR = "execution_error"
@@ -155,6 +173,49 @@ class MethodExecution:
     blockers: tuple[Blocker, ...] = ()
     results: tuple[AnalysisResult, ...] = ()
     limitations: tuple[str, ...] = ()
+    id: str = ""
+    # Every input used, with the state it had.
+    inputs: tuple[InputReference, ...] = ()
+    # Hash of the method version and all inputs, for telling executions apart.
+    input_fingerprint: str = ""
+
+    @property
+    def parameter_key(self) -> tuple[str, ...]:
+        """The question asked, for example an instant. The site's time zone is not part of it."""
+        return tuple(
+            sorted(
+                i.description
+                for i in self.inputs
+                if i.kind is InputKind.PARAMETER and i.reference != "time_zone"
+            )
+        )
+
+
+class Currency(StrEnum):
+    """Whether results may still be used."""
+
+    CURRENT = "current"
+    # An input or the method has changed since.
+    STALE = "stale"
+    # A newer execution answers the same question.
+    SUPERSEDED = "superseded"
+    NO_RESULTS = "no_results"
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionState:
+    """One execution in the history of a site, judged against the present inputs."""
+
+    run_id: str
+    execution_id: str
+    executed_at: datetime
+    scenario_id: str | None
+    method_id: str
+    method_version: str | None
+    parameters: tuple[str, ...]
+    status: RunStatus
+    currency: Currency
+    reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,10 +228,17 @@ class AnalysisRun:
     status: RunStatus
     software: tuple[SoftwareVersion, ...]
     executed_at: datetime
+    completed_at: datetime | None = None
 
     @property
     def results(self) -> tuple[AnalysisResult, ...]:
         return tuple(r for e in self.executions for r in e.results)
+
+    @property
+    def contains_synthetic_data(self) -> bool:
+        used = {i.classification for e in self.executions for i in e.inputs}
+        used |= {r.classification for r in self.results}
+        return Classification.SYNTHETIC in used
 
 
 def combine_status(statuses: list[RunStatus]) -> RunStatus:

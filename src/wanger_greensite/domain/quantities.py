@@ -42,6 +42,7 @@ class Unit(StrEnum):
     FAHRENHEIT = "degF"
     METRE_PER_SECOND = "m/s"
     KILOMETRE_PER_HOUR = "km/h"
+    SECOND = "s"
     MINUTE = "min"
     HOUR = "h"
     RATIO = "1"
@@ -78,6 +79,7 @@ _UNITS: dict[Unit, _UnitDefinition] = {
     Unit.FAHRENHEIT: _UnitDefinition(Dimension.TEMPERATURE, 5 / 9, 459.67 * 5 / 9),
     Unit.METRE_PER_SECOND: _UnitDefinition(Dimension.SPEED),
     Unit.KILOMETRE_PER_HOUR: _UnitDefinition(Dimension.SPEED, 1 / 3.6),
+    Unit.SECOND: _UnitDefinition(Dimension.DURATION, 1 / 60),
     Unit.MINUTE: _UnitDefinition(Dimension.DURATION),
     Unit.HOUR: _UnitDefinition(Dimension.DURATION, 60.0),
     Unit.RATIO: _UnitDefinition(Dimension.RATIO),
@@ -179,6 +181,29 @@ class UncertaintyInterval:
 type Uncertainty = (
     UncertaintyNotStated | StandardUncertainty | ExpandedUncertainty | UncertaintyInterval
 )
+
+
+@dataclass(frozen=True, slots=True)
+class UncertaintyNotPropagated:
+    """A calculated value whose input uncertainty was not carried through."""
+
+    reason: str
+    kind: Literal["not_propagated"] = "not_propagated"
+
+
+@dataclass(frozen=True, slots=True)
+class MethodErrorBound:
+    """Largest expected deviation of the method itself. It ignores input uncertainty.
+
+    It comes from comparison with a reference. It is not a confidence interval.
+    """
+
+    half_width: Quantity
+    meaning: str
+    kind: Literal["method_error_bound"] = "method_error_bound"
+
+
+type ResultUncertainty = Uncertainty | UncertaintyNotPropagated | MethodErrorBound
 
 
 def _require_non_negative(quantity: Quantity) -> None:

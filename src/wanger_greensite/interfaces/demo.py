@@ -14,7 +14,12 @@ from wanger_greensite.domain.entities import (
 )
 from wanger_greensite.domain.geometry import BoundaryGeometry, CoordinateReference
 from wanger_greensite.domain.quality import Classification, Confidence, Impact
-from wanger_greensite.domain.quantities import Quantity, Unit
+from wanger_greensite.domain.quantities import (
+    Quantity,
+    StandardUncertainty,
+    UncertaintyNotStated,
+    Unit,
+)
 
 # An 80 m by 50 m rectangle at round grid coordinates.
 _BOUNDARY = BoundaryGeometry(
@@ -30,6 +35,10 @@ _BOUNDARY = BoundaryGeometry(
         ),
     )
 )
+
+
+# An invented uncertainty, to show how it is carried through.
+_TOLERANCE = StandardUncertainty(Quantity(0.05, Unit.METRE))
 
 
 def create_demo(services: Services) -> str:
@@ -88,6 +97,7 @@ def create_demo(services: Services) -> str:
             "origin": "demo author",
             "impact": Impact.HIGH,
             "confidence": Confidence.LOW,
+            "synthetic": True,
         },
     )
     parameters = AnalysisParameters(
@@ -104,8 +114,14 @@ def create_demo(services: Services) -> str:
             site.id,
             {
                 "name": name,
+                "synthetic": True,
                 "parameters": tuple(
-                    ScenarioParameter(parameter, Quantity(value, unit), "Chosen for the demo")
+                    ScenarioParameter(
+                        parameter,
+                        Quantity(value, unit),
+                        "Chosen for the demo",
+                        _TOLERANCE if unit is Unit.METRE else UncertaintyNotStated(),
+                    )
                     for parameter, value, unit in (
                         (ScenarioParameterName.BUILDING_LENGTH, length, Unit.METRE),
                         (ScenarioParameterName.BUILDING_WIDTH, width, Unit.METRE),

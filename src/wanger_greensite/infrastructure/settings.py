@@ -15,6 +15,8 @@ class Settings:
     # Empty: browsers on other origins may not call the API.
     cors_origins: tuple[str, ...] = ()
     max_request_bytes: int = 5_000_000
+    # The documentation page loads scripts from a public server, so it is opt-in.
+    api_docs: bool = False
 
     def __repr__(self) -> str:
         safe_url = make_url(self.database_url).render_as_string(hide_password=True)
@@ -29,4 +31,5 @@ def load_settings() -> Settings:
     return Settings(
         database_url=os.environ.get("GREENSITE_DATABASE_URL", DEFAULT_DATABASE_URL),
         cors_origins=parsed,
+        api_docs=os.environ.get("GREENSITE_API_DOCS") == "1",
     )

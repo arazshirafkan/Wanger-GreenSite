@@ -53,6 +53,9 @@ class FlagCode(StrEnum):
     POSSIBLE_AXIS_SWAP = "possible_axis_swap"
     AMBIGUOUS_ORIENTATION = "ambiguous_orientation"
     EXCEEDS_SITE = "exceeds_site"
+    TIME_ZONE_MISMATCH = "time_zone_mismatch"
+    GRAZING_SUN = "grazing_sun"
+    OFF_SITE_SOURCE = "off_site_source"
 
 
 @dataclass(frozen=True, slots=True)

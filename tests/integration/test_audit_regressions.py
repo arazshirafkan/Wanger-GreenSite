@@ -10,7 +10,7 @@ import pytest
 from tests.conftest import UTM32, rectangle
 from wanger_greensite.bootstrap import Services, build_services
 from wanger_greensite.domain.analysis import AnalysisParameters, InputKind
-from wanger_greensite.domain.comparison import InputState
+from wanger_greensite.domain.comparison import Comparability, InputState
 from wanger_greensite.domain.entities import (
     ClimateVariable,
     Evidence,
@@ -115,7 +115,9 @@ def test_simultaneous_updates_of_different_fields_are_both_kept(tmp_path: Path) 
     with ThreadPoolExecutor(2) as pool:
         for i in range(40):
             changes = [{"region": f"v{i}"}, {"intended_use": f"v{i}"}]
-            list(pool.map(lambda c: services.projects.update(project.id, c), changes))
+            version = services.projects.get(project.id).version
+            both = [(project.id, change, version) for change in changes]
+            list(pool.map(lambda c: services.projects.update(*c), both))
             stored = services.projects.get(project.id)
             assert (stored.region, stored.intended_use) == (f"v{i}", f"v{i}")
     services.engine.dispose()
@@ -138,7 +140,7 @@ def test_synthetic_inputs_are_labelled_in_comparison_and_support(
     assert assessment.items[0].state is InputState.WEAK
     assert assessment.required_present == 1  # only the time zone
     text = render_markdown(services.reports.site_report(site.id))
-    assert "**synthetic**" in text.split("## 9.")[1].split("## 10.")[0]
+    assert "**synthetic**" in text.split("## 10. Scenario")[1].split("## 11.")[0]
 
 
 def test_banner_covers_results_from_a_replaced_synthetic_boundary(
@@ -150,16 +152,15 @@ def test_banner_covers_results_from_a_replaced_synthetic_boundary(
     assert services.reports.site_report(site.id).contains_synthetic_data
 
 
-def test_results_hidden_by_a_newer_run_are_announced(services: Services, site: Site) -> None:
+def test_a_newer_run_of_other_methods_hides_nothing(services: Services, site: Site) -> None:
     boundary(services, site, Classification.ESTIMATED)
     ids = [scenario(services, site, name, length) for name, length in (("A", 10), ("B", 20))]
     for scenario_id in ids:
         services.analysis.run(site.id, scenario_id=scenario_id)
     services.analysis.run(site.id, scenario_id=ids[1], method_ids=["scenario-massing"])
-    notes = services.comparison.compare(site.id, ids).notes
-    assert any("scenario-site-use" in note for note in notes)
-    findings = services.decisions.advise(site.id).findings
-    assert any("Only the latest run is reported" in f.statement for f in findings)
+    rows = {row.indicator: row for row in services.comparison.compare(site.id, ids).rows}
+    assert rows["site_coverage"].comparability is Comparability.COMPARABLE
+    assert rows["footprint_area"].comparability is Comparability.COMPARABLE
 
 
 @pytest.mark.parametrize(
@@ -168,24 +169,24 @@ def test_results_hidden_by_a_newer_run_are_announced(services: Services, site: S
 def test_changed_location_or_time_zone_makes_results_stale(
     services: Services, site: Site, change: dict[str, Any]
 ) -> None:
-    services.sites.update(site.id, {"location": GeographicPoint(51, 9)})
+    services.sites.update(site.id, {"location": GeographicPoint(51, 9)}, 1)
     services.analysis.run(
         site.id, method_ids=["solar-day"], parameters=AnalysisParameters(day=date(2026, 6, 21))
     )
 
     def is_stale() -> bool:
         findings = services.decisions.advise(site.id).findings
-        return any("has changed since" in f.statement for f in findings)
+        return any("has changed." in f.statement for f in findings)
 
     assert not is_stale()
-    services.sites.update(site.id, change)
+    services.sites.update(site.id, change, 2)
     assert is_stale()
 
 
 def test_solar_day_names_only_the_inputs_it_used(
     services: Services, project: Project, site: Site
 ) -> None:
-    services.sites.update(site.id, {"location": GeographicPoint(51, 9)})
+    services.sites.update(site.id, {"location": GeographicPoint(51, 9)}, 1)
     boundary(services, site, Classification.ESTIMATED)
     run = services.analysis.run(
         site.id, method_ids=["solar-day"], parameters=AnalysisParameters(day=date(2026, 6, 21))
@@ -197,7 +198,7 @@ def test_solar_day_names_only_the_inputs_it_used(
 def test_day_length_is_elapsed_time_across_a_clock_change(services: Services, site: Site) -> None:
     # The site is in Japan, and the clocks of the stated zone change during its day.
     services.sites.update(
-        site.id, {"location": GeographicPoint(35.7, 139.7), "time_zone": "America/New_York"}
+        site.id, {"location": GeographicPoint(35.7, 139.7), "time_zone": "America/New_York"}, 1
     )
     day = AnalysisParameters(day=date(2026, 3, 7))
     run = services.analysis.run(site.id, method_ids=["solar-day"], parameters=day)

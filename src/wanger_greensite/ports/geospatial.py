@@ -8,6 +8,7 @@ from wanger_greensite.domain.geometry import (
     CoordinateReference,
     GeographicPoint,
     SoftwareVersion,
+    TransformedBoundary,
 )
 
 
@@ -26,6 +27,13 @@ class GeospatialProcessor(Protocol):
         geometry: BoundaryGeometry,
         source: CoordinateReference,
         target: CoordinateReference,
-    ) -> BoundaryGeometry: ...
+        accept_accuracy_m: float | None = None,
+    ) -> TransformedBoundary:
+        """Convert with the best operation, or raise a CrsError.
+
+        If the best one is not installed, another is used only when its stated
+        accuracy is within ``accept_accuracy_m``.
+        """
+        ...
 
     def software(self) -> tuple[SoftwareVersion, ...]: ...

@@ -130,10 +130,10 @@ def test_partial_run_keeps_available_results(services: Services, site: Site) -> 
     run = services.analysis.run(site.id, parameters=NOON)
     assert run.status is RunStatus.PARTIAL
     assert statuses(run) == {
-        "site-geometry": RunStatus.SUCCESS,
-        "boundary-orientation": RunStatus.SUCCESS,
-        "solar-position": RunStatus.SUCCESS,
-        "solar-day": RunStatus.SUCCESS,
+        "site-geometry": RunStatus.SUCCEEDED,
+        "boundary-orientation": RunStatus.SUCCEEDED,
+        "solar-position": RunStatus.SUCCEEDED,
+        "solar-day": RunStatus.SUCCEEDED,
         "climate-summary": RunStatus.BLOCKED,
     }
 
@@ -183,7 +183,7 @@ def test_one_failing_engine_does_not_hide_the_others() -> None:
     add_boundary(services, site)
     run = services.analysis.run(site.id, parameters=NOON)
     assert statuses(run)["broken"] is RunStatus.FAILED
-    assert statuses(run)["site-geometry"] is RunStatus.SUCCESS
+    assert statuses(run)["site-geometry"] is RunStatus.SUCCEEDED
     assert run.status is RunStatus.PARTIAL
     assert "secret" not in run.executions[0].blockers[0].explanation
 
@@ -280,7 +280,7 @@ def test_synthetic_evidence_cannot_support_a_measured_value(
         add_boundary(
             services, site, classification=Classification.MEASURED, evidence_ids=(evidence.id,)
         )
-    assert services.sites.list_boundaries(site.id, limit=10, offset=0) == []
+    assert services.sites.list_boundaries(site.id, limit=10, offset=0).total == 0
 
 
 def test_evidence_must_exist_in_the_same_project(
@@ -297,9 +297,9 @@ def test_evidence_must_exist_in_the_same_project(
 def test_accepted_assumption_stays_an_assumption(services: Services, site: Site) -> None:
     fields = {"description": "Level site", "reason": "No survey", "origin": "architect"}
     assumption = services.sites.register_assumption(site.id, fields)
-    reviewed = services.sites.review_assumption(assumption.id, ReviewStatus.ACCEPTED, "Agreed")
+    reviewed = services.sites.review_assumption(assumption.id, ReviewStatus.ACCEPTED, "Agreed", 1)
     assert reviewed.review_status is ReviewStatus.ACCEPTED
-    assert services.sites.list_observations(site.id, limit=10, offset=0) == []
+    assert services.sites.list_observations(site.id, limit=10, offset=0).total == 0
 
 
 # Scenarios
@@ -354,7 +354,7 @@ def test_results_from_different_boundaries_are_incompatible(services: Services, 
     assert rows["site_coverage"].comparability is Comparability.INCOMPATIBLE
     assert rows["site_coverage"].cells[1].difference_from_baseline is None
     assert rows["footprint_area"].comparability is Comparability.COMPARABLE
-    assert any("outdated boundary" in note for note in comparison.notes)
+    assert any("The boundary has changed." in note for note in comparison.notes)
     # An incompatible value is not scored either.
     criterion = Criterion(
         "site_coverage", 1, Quantity(1, Unit.RATIO), Quantity(0, Unit.RATIO), "Open space"
@@ -465,7 +465,7 @@ def test_critical_assumption_oversized_building_and_stale_run(
     add_boundary(services, site)
     found = categories(services, site)
     assert FindingCategory.CONSTRAINT not in found
-    assert any("time zone has changed" in s for s in found[FindingCategory.NEXT_ANALYSIS])
+    assert any("The boundary has changed." in s for s in found[FindingCategory.NEXT_ANALYSIS])
 
 
 def test_decision_history_checks_references(
@@ -477,7 +477,7 @@ def test_decision_history_checks_references(
     other = services.projects.create({"name": "Other"})
     with pytest.raises(ConflictError):
         services.projects.record_decision(other.id, {**fields, "analysis_run_ids": (run.id,)})
-    assert len(services.projects.list_decisions(project.id, limit=10, offset=0)) == 1
+    assert services.projects.list_decisions(project.id, limit=10, offset=0).total == 1
 
 
 def test_superseded_evidence_is_kept(
@@ -493,7 +493,7 @@ def test_superseded_evidence_is_kept(
         },
     )
     stored = services.projects.list_evidence(project.id, limit=10, offset=0)
-    assert stored == [evidence, newer]
+    assert stored.items == (evidence, newer)
 
 
 def test_demo_covers_the_whole_workflow(services: Services) -> None:

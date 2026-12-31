@@ -9,8 +9,10 @@ from wanger_greensite.domain.entities import (
     ClimateSeries,
     DecisionRecord,
     Evidence,
+    InvalidRecord,
     Observation,
     Project,
+    RecordChange,
     Scenario,
     Site,
     SiteBoundary,
@@ -18,7 +20,7 @@ from wanger_greensite.domain.entities import (
 
 
 class Repository[T](Protocol):
-    """Stores one entity type. ``parent_id`` is the owning project or site."""
+    """Stores one entity type. ``parent_id`` is the owning project, site, or record."""
 
     def add(self, entity: T) -> None: ...
 
@@ -32,13 +34,17 @@ class Repository[T](Protocol):
         """Like ``get``, but block other writers of it until this unit of work ends."""
         ...
 
-    def list(
+    def scan(
         self, parent_id: str | None = None, *, limit: int | None = None, offset: int = 0
-    ) -> list[T]:
-        """Return entities in creation order."""
+    ) -> tuple[tuple[T, ...], tuple[InvalidRecord, ...]]:
+        """Return usable entities in creation order, and separately the unusable records."""
         ...
 
-    def latest(self, parent_id: str) -> T | None: ...
+    def count(self, parent_id: str | None = None) -> int: ...
+
+    def latest(self, parent_id: str) -> T | None:
+        """Return the newest entity, or raise InvalidRecordError. Never an older one."""
+        ...
 
 
 class UnitOfWork(Protocol):
@@ -72,6 +78,13 @@ class UnitOfWork(Protocol):
     @property
     def decisions(self) -> Repository[DecisionRecord]: ...
 
+    @property
+    def changes(self) -> Repository[RecordChange]: ...
+
+    def erase_project(self, project_id: str) -> None:
+        """Permanently delete a project and every record that belongs to it."""
+        ...
+
     def commit(self) -> None: ...
 
     def __enter__(self) -> Self: ...
@@ -85,4 +98,10 @@ class UnitOfWork(Protocol):
 
 
 class UnitOfWorkFactory(Protocol):
-    def __call__(self) -> UnitOfWork: ...
+    def __call__(self, *, write: bool = False) -> UnitOfWork:
+        """Open a unit of work that reads one consistent state.
+
+        A writing unit of work must be requested as such, so that it can take
+        its lock before it reads.
+        """
+        ...

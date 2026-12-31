@@ -135,3 +135,21 @@ class BoundaryVerification:
     measures: BoundaryMeasures | None
     flags: tuple[QualityFlag, ...]
     software: tuple[SoftwareVersion, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Transformation:
+    """Describes how coordinates were converted, so that an export can be traced."""
+
+    source: str
+    target: str
+    operation: str
+    # None when the EPSG dataset states no accuracy.
+    accuracy_m: float | None
+    best_available: bool
+
+
+@dataclass(frozen=True, slots=True)
+class TransformedBoundary:
+    geometry: BoundaryGeometry
+    transformation: Transformation

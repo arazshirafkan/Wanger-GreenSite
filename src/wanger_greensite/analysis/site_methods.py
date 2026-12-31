@@ -1,10 +1,11 @@
 """Methods that need only the site: geometry, solar geometry, and climate summaries."""
 
 import math
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
-from wanger_greensite.analysis.solar import sun_day, sun_position
+from wanger_greensite.analysis.solar import MAX_ANGLE_ERROR_DEG, sun_day, sun_position
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     IndicatorValue,
@@ -14,8 +15,20 @@ from wanger_greensite.domain.analysis import (
     ValidationStatus,
 )
 from wanger_greensite.domain.entities import ClimateSeries, ClimateVariable, SampleStatistic
+from wanger_greensite.domain.geometry import GeographicPoint
 from wanger_greensite.domain.quality import FlagCode, QualityFlag
-from wanger_greensite.domain.quantities import Quantity, Unit, Unknown, UnknownReason
+from wanger_greensite.domain.quantities import (
+    ExpandedUncertainty,
+    MethodErrorBound,
+    Quantity,
+    ResultUncertainty,
+    StandardUncertainty,
+    Uncertainty,
+    Unit,
+    Unknown,
+    UnknownReason,
+    uncertainty_bounds,
+)
 
 FACINGS = ("north", "east", "south", "west")
 MINUTES_PER_DAY = 1440
@@ -50,7 +63,17 @@ class SiteGeometryEngine:
         ),
         applicability="Any verified two-dimensional boundary that does not cross 180 degrees.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
-        validation_note="Checked against closed-form ellipsoid and grid-square references.",
+        validation_note="Checked against closed-form, grid-square, and GeographicLib references.",
+        uncertainty_note="A boundary carries no coordinate uncertainty, so the uncertainty of its "
+        "measures is unknown.",
+        supported_geometry="Valid Polygon or MultiPolygon, with holes, of up to 10,000 vertices.",
+        supported_crs="Geographic or projected EPSG or OGC CRSs on an Earth datum. Not west-axis "
+        "CRSs.",
+        units="Coordinates in the units of their CRS.",
+        preconditions=(
+            "The boundary passed the validity checks and its CRS is known.",
+            "The boundary does not cross the 180 degree meridian.",
+        ),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
@@ -96,6 +119,17 @@ class BoundaryOrientationEngine:
         applicability="Bearings are relative to true north at the site centre.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note="Checked against rectangles constructed at known geodesic bearings.",
+        uncertainty_note="A boundary carries no coordinate uncertainty, so the uncertainty of its "
+        "bearings is unknown.",
+        supported_geometry="Valid Polygon or MultiPolygon, with holes, of up to 10,000 vertices.",
+        supported_crs="Geographic or projected EPSG or OGC CRSs on an Earth datum. Not west-axis "
+        "CRSs.",
+        units="Coordinates in the units of their CRS.",
+        preconditions=(
+            "The boundary passed the validity checks and its CRS is known.",
+            "The boundary does not cross the 180 degree meridian.",
+        ),
+        error_conditions=("The long axis is unknown when the two sides are nearly equal.",),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
@@ -124,14 +158,26 @@ _SOLAR_LIMITS = (
     "Assumes a level horizon at the site.",
 )
 _SOLAR_NOTE = (
-    "Compared with the NREL solar position algorithm in pvlib; see docs/ANALYSIS_METHODS.md."
+    "Compared with the NREL solar position algorithm in pvlib and with Astropy; "
+    "see docs/SCIENTIFIC_VALIDATION.md."
 )
+
+
+_SOLAR_UNCERTAINTY = (
+    "Results state the largest expected deviation of the method. The uncertainty of the location "
+    "is not stated, so it is not propagated."
+)
+_ANGLE_ERROR = "Rounded up from the largest difference to reference implementations"
+
+
+def _angle_bound(degrees: float) -> MethodErrorBound:
+    return MethodErrorBound(Quantity(degrees, Unit.DEGREE), _ANGLE_ERROR)
 
 
 class SolarPositionEngine:
     method = AnalysisMethod(
         id="solar-position",
-        version="1.0",
+        version="1.1",
         name="Solar position",
         category="solar-geometry",
         description="Sun altitude and azimuth at one instant, from the Meeus/NOAA equations.",
@@ -144,6 +190,14 @@ class SolarPositionEngine:
         applicability="Years 1901 to 2099.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note=_SOLAR_NOTE,
+        uncertainty_note=_SOLAR_UNCERTAINTY,
+        supported_geometry="A point: the boundary centroid, or else the stated site location.",
+        supported_crs="Any CRS supported for boundaries; WGS 84 for a stated location.",
+        preconditions=("The instant has a UTC offset.",),
+        error_conditions=(
+            "Fails outside the supported years.",
+            "Azimuth is unknown at the zenith, the nadir, and the poles.",
+        ),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
@@ -157,64 +211,151 @@ class SolarPositionEngine:
         )
         uses = (inputs.location_source, InputKind.PARAMETER)
         return (
-            IndicatorOutput("solar_altitude", Quantity(sun.altitude, Unit.DEGREE), uses),
-            IndicatorOutput("solar_azimuth", azimuth, uses),
+            IndicatorOutput(
+                "solar_altitude",
+                Quantity(sun.altitude, Unit.DEGREE),
+                uses,
+                uncertainty=_angle_bound(MAX_ANGLE_ERROR_DEG),
+            ),
+            IndicatorOutput(
+                "solar_azimuth",
+                azimuth,
+                uses,
+                # The same error on the sky spans more degrees of azimuth near the zenith.
+                uncertainty=_angle_bound(MAX_ANGLE_ERROR_DEG / math.cos(math.radians(sun.altitude)))
+                if abs(sun.altitude) < 85
+                else None,
+            ),
         )
+
+
+# Civil time differs from solar time by more than this almost nowhere.
+MAX_ZONE_DIFFERENCE_H = 4.5
 
 
 class SolarDayEngine:
     method = AnalysisMethod(
         id="solar-day",
-        version="1.1",
+        version="2.0",
         name="Sunrise, sunset, and solar noon",
         category="solar-geometry",
         description=(
             "Times when the sun's centre is 90.833 degrees from the zenith, which allows for "
-            "standard refraction and the solar radius."
+            "standard refraction and the solar radius. Each time is found by bisection between "
+            "the highest and lowest sun of the day."
         ),
         required_inputs=(InputName.LOCATION, InputName.TIME_ZONE, InputName.DATE),
         outputs=(
             OutputDefinition("sunrise", None, "Local time"),
             OutputDefinition("solar_noon", None, "Local time"),
             OutputDefinition("sunset", None, "Local time"),
-            OutputDefinition("day_length", Unit.HOUR, "Sunset minus sunrise"),
+            OutputDefinition("day_length", Unit.HOUR, "Elapsed time from sunrise to sunset"),
             OutputDefinition("solar_noon_altitude", Unit.DEGREE, "No refraction"),
         ),
         limitations=(
             *_SOLAR_LIMITS,
             "Real refraction varies, so observed times can differ by minutes, most at high "
             "latitudes.",
-            "Beyond the polar circles, times can be over a minute off, and an event next to a "
-            "period of polar day or night can be missed.",
+            "When the sun only grazes the horizon, a small angle error moves an event by minutes "
+            "or removes it. Such results are flagged.",
         ),
-        applicability="Years 1901 to 2099. The solar day is the one whose noon is on the date.",
+        applicability="Years 1901 to 2099 and latitudes up to 89.5 degrees. The solar day is the "
+        "one whose noon is on the stated local date.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note=_SOLAR_NOTE,
+        uncertainty_note=_SOLAR_UNCERTAINTY,
+        supported_geometry="A point: the boundary centroid, or else the stated site location.",
+        supported_crs="Any CRS supported for boundaries; WGS 84 for a stated location.",
+        preconditions=("The time zone is an IANA name, so its clock changes are known.",),
+        error_conditions=(
+            "Fails outside the supported years and latitudes.",
+            "Fails for a date that the time zone skipped.",
+            "Sunrise or sunset is unknown when the sun stays above or below the horizon.",
+        ),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
         location, day, zone = inputs.location, inputs.parameters.day, inputs.site.time_zone
         assert location is not None and day is not None and zone is not None
         sun = sun_day(location.latitude, location.longitude, day, ZoneInfo(zone))
-        absent = Unknown(
-            UnknownReason.NOT_APPLICABLE,
-            "No sunrise and sunset pair was found. The sun probably stays above or below the "
-            "horizon; compare the noon altitude.",
+        uses = (inputs.location_source, InputKind.PARAMETER)
+        shared = _zone_flags(sun.noon, location.longitude)
+        flags = shared
+        margins = (sun.highest, sun.lowest_before, sun.lowest_after)
+        if min(map(abs, margins)) < MAX_ANGLE_ERROR_DEG:
+            flags += (
+                QualityFlag(
+                    FlagCode.GRAZING_SUN,
+                    "The sun only grazes the horizon. Whether it rises or sets is within the "
+                    "error of the method.",
+                ),
+            )
+        outputs = []
+        for name, event, lowest in (
+            ("sunrise", sun.sunrise, sun.lowest_before),
+            ("sunset", sun.sunset, sun.lowest_after),
+        ):
+            value: IndicatorValue = event.time if event else _absent(name, sun.highest, lowest)
+            error = _time_bound(event.error_seconds) if event else None
+            outputs.append(IndicatorOutput(name, value, uses, flags, uncertainty=error))
+        length: IndicatorValue = Unknown(
+            UnknownReason.NOT_APPLICABLE, "The sun does not both rise and set on this solar day."
         )
-        length: IndicatorValue = absent
+        error = None
         if sun.sunrise and sun.sunset:
             # Subtracting local times would ignore a clock change between them.
-            seconds = sun.sunset.timestamp() - sun.sunrise.timestamp()
+            seconds = sun.sunset.time.timestamp() - sun.sunrise.time.timestamp()
             length = Quantity(seconds / 3600, Unit.HOUR)
-        values: dict[str, IndicatorValue] = {
-            "sunrise": sun.sunrise or absent,
-            "solar_noon": sun.noon,
-            "sunset": sun.sunset or absent,
-            "day_length": length,
-            "solar_noon_altitude": Quantity(sun.noon_altitude, Unit.DEGREE),
-        }
-        uses = (inputs.location_source, InputKind.PARAMETER)
-        return tuple(IndicatorOutput(k, v, uses) for k, v in values.items())
+            if sun.sunrise.error_seconds is not None and sun.sunset.error_seconds is not None:
+                error = _time_bound(sun.sunrise.error_seconds + sun.sunset.error_seconds)
+        return (
+            *outputs,
+            IndicatorOutput("solar_noon", sun.noon, uses, shared, uncertainty=_time_bound(0.0)),
+            IndicatorOutput("day_length", length, uses, flags, uncertainty=error),
+            IndicatorOutput(
+                "solar_noon_altitude",
+                Quantity(sun.noon_altitude, Unit.DEGREE),
+                uses,
+                shared,
+                uncertainty=_angle_bound(MAX_ANGLE_ERROR_DEG),
+            ),
+        )
+
+
+def _absent(event: str, highest: float, lowest: float) -> Unknown:
+    if highest <= 0:
+        reason = "The sun stays below the horizon"
+    else:
+        assert lowest > 0
+        reason = "The sun stays above the horizon"
+    half = "before" if event == "sunrise" else "after"
+    return Unknown(UnknownReason.NOT_APPLICABLE, f"No {event}. {reason} {half} solar noon.")
+
+
+def _time_bound(seconds: float | None) -> MethodErrorBound | None:
+    if seconds is None:
+        return None
+    # The transit itself can be off by the same angle: 0.02 degrees are 4.8 s.
+    total = seconds + MAX_ANGLE_ERROR_DEG * 240
+    return MethodErrorBound(
+        Quantity(math.ceil(total), Unit.SECOND),
+        f"Time shift for an angle error of {MAX_ANGLE_ERROR_DEG} degrees; refraction can vary more",
+    )
+
+
+def _zone_flags(noon: datetime, longitude: float) -> tuple[QualityFlag, ...]:
+    offset = noon.utcoffset()
+    assert offset is not None
+    difference = (offset.total_seconds() / 3600 - longitude / 15 + 12) % 24 - 12
+    if abs(difference) <= MAX_ZONE_DIFFERENCE_H:
+        return ()
+    return (
+        QualityFlag(
+            FlagCode.TIME_ZONE_MISMATCH,
+            f"The time zone differs from solar time at the site by {abs(difference):.1f} hours. "
+            "Check the time zone and the location.",
+        ),
+    )
 
 
 _SUMMARY_UNITS = {
@@ -229,7 +370,7 @@ _SUMMARY_UNITS = {
 class ClimateSummaryEngine:
     method = AnalysisMethod(
         id="climate-summary",
-        version="1.0",
+        version="2.0",
         name="Climate series summary",
         category="climate",
         description=(
@@ -238,6 +379,7 @@ class ClimateSummaryEngine:
             "max(0, base - T) and max(0, T - base)."
         ),
         required_inputs=(InputName.CLIMATE_SERIES,),
+        optional_inputs=(InputName.HEATING_BASE, InputName.COOLING_BASE),
         outputs=(
             OutputDefinition("series_completeness", Unit.PERCENT, "Samples present"),
             OutputDefinition("series_mean", None, "Mean of present samples"),
@@ -251,10 +393,15 @@ class ClimateSummaryEngine:
             "Describes only the supplied period; it is not a climate normal or a forecast.",
             "The measurement location may not represent the site.",
             "Missing samples are never filled. Totals and degree days need a complete series.",
+            "A daily sample covers 24 hours from the stated start, not a local calendar day.",
         ),
         applicability="Regularly sampled series with stated source and location.",
         validation_status=ValidationStatus.DEFINITION,
         validation_note="Arithmetic checked against hand-calculated synthetic examples.",
+        uncertainty_note="Only means and totals carry an upper limit from the stated sample "
+        "uncertainty. The effect on extremes and degree days is not established.",
+        preconditions=("Samples are evenly spaced, and missing ones are marked.",),
+        error_conditions=("The run is partial when samples are missing.",),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
@@ -269,7 +416,10 @@ def _summarize(series: ClimateSeries, inputs: AnalysisInputs) -> list[IndicatorO
         UnknownReason.INCOMPLETE_INPUT,
         f"{len(series.values) - len(present)} of {len(series.values)} samples are missing.",
     )
-    flags = () if complete else (QualityFlag(FlagCode.INCOMPLETE, gap.explanation),)
+    flags: tuple[QualityFlag, ...] = (
+        () if complete else (QualityFlag(FlagCode.INCOMPLETE, gap.explanation),)
+    )
+    flags += _distance_flags(series, inputs.location)
 
     values: dict[str, IndicatorValue] = {
         "series_completeness": Quantity(100 * series.completeness, Unit.PERCENT)
@@ -291,7 +441,71 @@ def _summarize(series: ClimateSeries, inputs: AnalysisInputs) -> list[IndicatorO
             if base is not None:
                 values[name] = _degree_days(series, present, base, sign) if complete else gap
     uses = (InputKind.CLIMATE_SERIES, InputKind.PARAMETER)
-    return [IndicatorOutput(k, v, uses, flags, subject=series.id) for k, v in values.items()]
+    uncertainties = {
+        "series_mean": _summed(series.uncertainty, series, 1, unit),
+        "series_total": _summed(series.uncertainty, series, len(present), unit),
+    }
+    return [
+        IndicatorOutput(
+            k,
+            v,
+            uses,
+            flags,
+            subject=series.id,
+            uncertainty=uncertainties.get(k) if present else None,
+        )
+        for k, v in values.items()
+    ]
+
+
+def _summed(
+    uncertainty: Uncertainty, series: ClimateSeries, count: int, unit: Unit
+) -> ResultUncertainty | None:
+    """Return an upper limit for the uncertainty of a sum of ``count`` samples, or of a mean.
+
+    It holds for any correlation between the samples, because standard
+    deviations add at most linearly.
+    """
+    if not isinstance(uncertainty, StandardUncertainty | ExpandedUncertainty):
+        return None
+    sample = Quantity(series.present_values[0] if series.present_values else 0.0, series.unit)
+    bounds = uncertainty_bounds(sample, uncertainty)
+    assert bounds is not None
+    low, high = (Quantity(b, series.unit).to(unit).magnitude for b in bounds)
+    # A temperature uncertainty is a difference, so it is stated in K.
+    half = Quantity(count * (high - low) / 2, Unit.KELVIN if unit is Unit.CELSIUS else unit)
+    if isinstance(uncertainty, StandardUncertainty):
+        return StandardUncertainty(half)
+    return ExpandedUncertainty(half, uncertainty.coverage_factor)
+
+
+OFF_SITE_DISTANCE_KM = 10
+
+
+def _distance_flags(series: ClimateSeries, site: GeographicPoint | None) -> tuple[QualityFlag, ...]:
+    if series.measurement_point is None or site is None:
+        return ()
+    distance = _great_circle_km(series.measurement_point, site)
+    if distance <= OFF_SITE_DISTANCE_KM:
+        return ()
+    return (
+        QualityFlag(
+            FlagCode.OFF_SITE_SOURCE,
+            f"The series was measured about {distance:.0f} km from the site.",
+        ),
+    )
+
+
+def _great_circle_km(a: GeographicPoint, b: GeographicPoint) -> float:
+    """Distance on a sphere, which is within 0.6 % of the ellipsoid."""
+    phi_a, phi_b = math.radians(a.latitude), math.radians(b.latitude)
+    half = (
+        math.sin((phi_b - phi_a) / 2) ** 2
+        + math.cos(phi_a)
+        * math.cos(phi_b)
+        * math.sin(math.radians(b.longitude - a.longitude) / 2) ** 2
+    )
+    return 2 * 6371.0 * math.asin(math.sqrt(min(1.0, half)))
 
 
 def _degree_days(

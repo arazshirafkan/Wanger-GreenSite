@@ -1,11 +1,7 @@
 from importlib.metadata import version
 
-from wanger_greensite import __version__
+import wanger_greensite
 
 
-def test_package_exposes_version() -> None:
-    assert __version__ == "0.1.0"
-
-
-def test_exposed_version_matches_installed_distribution() -> None:
-    assert version("wanger-greensite") == __version__
+def test_package_and_metadata_state_the_same_version() -> None:
+    assert wanger_greensite.__version__ == version("wanger-greensite") == "1.0.0rc1"

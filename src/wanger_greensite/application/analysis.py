@@ -3,13 +3,20 @@
 import hashlib
 import json
 import logging
-from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import UTC
-from importlib.metadata import version
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from wanger_greensite.analysis.contracts import AnalysisEngine, AnalysisInputs, IndicatorOutput
-from wanger_greensite.application.context import Context, describe_location, describe_parameter
+from wanger_greensite.application.context import (
+    Context,
+    Page,
+    describe_location,
+    describe_parameter,
+    read_page,
+    software_versions,
+)
+from wanger_greensite.application.snapshot import load_snapshot, newest_boundary
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     AnalysisParameters,
@@ -17,6 +24,7 @@ from wanger_greensite.domain.analysis import (
     AnalysisRun,
     Blocker,
     BlockerCode,
+    ExecutionState,
     InputKind,
     InputName,
     InputReference,
@@ -24,16 +32,21 @@ from wanger_greensite.domain.analysis import (
     RunStatus,
     combine_status,
 )
-from wanger_greensite.domain.entities import ScenarioParameterName
+from wanger_greensite.domain.entities import InvalidRecord, ScenarioParameterName
 from wanger_greensite.domain.errors import ConflictError, DomainError, InvalidValueError
-from wanger_greensite.domain.geometry import SoftwareVersion
+from wanger_greensite.domain.local_time import resolve_local_time
 from wanger_greensite.domain.quality import (
     Classification,
     FlagCode,
     QualityFlag,
     classify_derived,
 )
-from wanger_greensite.domain.quantities import Unknown, UnknownReason
+from wanger_greensite.domain.quantities import (
+    UncertaintyNotPropagated,
+    UncertaintyNotStated,
+    Unknown,
+    UnknownReason,
+)
 from wanger_greensite.ports.geospatial import GeospatialProcessor
 
 logger = logging.getLogger(__name__)
@@ -72,119 +85,141 @@ class AnalysisService:
         method_ids: Sequence[str] | None = None,
         scenario_id: str | None = None,
         parameters: AnalysisParameters | None = None,
+        local_instant: datetime | None = None,
     ) -> AnalysisRun:
         """Run the requested methods.
 
         By default, run every scenario method if a scenario is given, and every
-        site method otherwise.
+        site method otherwise. ``local_instant`` is a clock time at the site.
         """
         parameters = parameters or AnalysisParameters()
-        with self.context.unit_of_work() as uow:
+        with self.context.unit_of_work(write=True) as uow:
             site = uow.sites.get(site_id)
             scenario = uow.scenarios.get(scenario_id) if scenario_id else None
             if scenario is not None and scenario.site_id != site_id:
                 raise ConflictError("The scenario belongs to a different site.")
+            if local_instant is not None:
+                parameters = _with_local_instant(parameters, local_instant, site.time_zone)
+            boundary, _ = newest_boundary(uow, site_id)
+            _, bad_boundaries = uow.boundaries.scan(site_id)
+            series, bad_series = uow.climate_series.scan(site_id)
             inputs = AnalysisInputs(
                 site=site,
-                boundary=uow.boundaries.latest(site_id),
+                boundary=boundary,
                 scenario=scenario,
-                climate_series=tuple(uow.climate_series.list(site_id)),
+                climate_series=series,
                 parameters=parameters,
+                # Older boundary revisions are not an input, so they cannot block one.
+                invalid=(*(bad_boundaries if boundary is None else ()), *bad_series),
             )
             if method_ids is None:
                 method_ids = [
                     m.id for m in self.methods() if m.needs_scenario is (scenario is not None)
                 ]
-            executions = tuple(self._execute(m, inputs) for m in dict.fromkeys(method_ids))
-            run = AnalysisRun(
+            method_ids = list(dict.fromkeys(method_ids))
+            if not method_ids:
+                raise InvalidValueError("At least one analysis method is required.")
+            known = {m.id for m in self.methods()} | set(self.unsupported)
+            if not set(method_ids) <= known:
+                raise InvalidValueError(
+                    "An analysis method is not known.", hint="List the methods to see valid ids."
+                )
+            started = AnalysisRun(
                 id=self.context.new_id(),
                 site_id=site_id,
                 scenario_id=scenario_id,
                 parameters=parameters,
-                executions=executions,
-                status=combine_status([e.status for e in executions]),
-                software=(
-                    SoftwareVersion("wanger-greensite", version("wanger-greensite")),
-                    *self.geospatial.software(),
-                ),
+                executions=(),
+                status=RunStatus.RUNNING,
+                software=software_versions(self.geospatial),
                 executed_at=self.context.clock(),
             )
-            uow.runs.add(run)
+            uow.runs.add(started)
+            uow.commit()
+        # The database is not locked while the methods run.
+        executions = tuple(self._execute(method_id, inputs) for method_id in method_ids)
+        run = replace(
+            started,
+            executions=executions,
+            status=combine_status([e.status for e in executions]),
+            completed_at=self.context.clock(),
+        )
+        with self.context.unit_of_work(write=True) as uow:
+            uow.runs.replace(run)
             uow.commit()
         return run
+
+    def history(self, site_id: str) -> tuple[ExecutionState, ...]:
+        """Return every execution of a site and whether its results are still valid."""
+        with self.context.unit_of_work() as uow:
+            return load_snapshot(uow, site_id, self.methods()).history.states
 
     def get(self, run_id: str) -> AnalysisRun:
         with self.context.unit_of_work() as uow:
             return uow.runs.get(run_id)
 
-    def list_runs(self, site_id: str, *, limit: int, offset: int) -> list[AnalysisRun]:
+    def list_runs(self, site_id: str, *, limit: int, offset: int) -> Page[AnalysisRun]:
         with self.context.unit_of_work() as uow:
             uow.sites.get(site_id)
-            return uow.runs.list(site_id, limit=limit, offset=offset)
+            return read_page(uow.runs, site_id, limit=limit, offset=offset)
 
     def _execute(self, method_id: str, inputs: AnalysisInputs) -> MethodExecution:
         engine = next((e for e in self.engines if e.method.id == method_id), None)
         if engine is None:
-            if method_id not in self.unsupported:
-                raise InvalidValueError(
-                    "An analysis method is not known.", hint="List the methods to see valid ids."
-                )
             reason = self.unsupported[method_id]
             return MethodExecution(
                 method_id,
                 None,
                 RunStatus.BLOCKED,
                 (Blocker(BlockerCode.UNSUPPORTED_ANALYSIS, f"Not supported. {reason}"),),
+                id=self.context.new_id(),
             )
         method = engine.method
+        used = _method_inputs(method, inputs)
+        execution = MethodExecution(
+            method_id=method.id,
+            method_version=method.version,
+            status=RunStatus.BLOCKED,
+            limitations=method.limitations,
+            id=self.context.new_id(),
+            inputs=used,
+            input_fingerprint=_input_fingerprint(method, used),
+        )
         missing = missing_inputs(method, inputs)
         if missing:
-            blockers = tuple(
-                Blocker(BlockerCode.MISSING_INPUT, _missing_text(name, inputs), name)
-                for name in missing
-            )
-            return MethodExecution(
-                method.id, method.version, RunStatus.BLOCKED, blockers, (), method.limitations
-            )
+            return replace(execution, blockers=tuple(_blocker(name, inputs) for name in missing))
         try:
             outputs = engine.execute(inputs)
             results = tuple(self._result(method, output, inputs) for output in outputs)
         except DomainError as error:
-            return self._failure(method, BlockerCode.NOT_APPLICABLE, error.message)
+            return _failed(execution, BlockerCode.NOT_APPLICABLE, error.message)
         except Exception:
             # One engine must not hide the results of the others.
             logger.exception("Analysis method %s failed", method.id)
-            return self._failure(
-                method, BlockerCode.EXECUTION_ERROR, "The method failed. See the server log."
+            return _failed(
+                execution, BlockerCode.EXECUTION_ERROR, "The method failed. See the server log."
             )
+        left_out = tuple(
+            Blocker(BlockerCode.INVALID_INPUT, _invalid_text(record), InputName.CLIMATE_SERIES)
+            for record in inputs.invalid
+            if record.record_type == "ClimateSeries"
+            and InputName.CLIMATE_SERIES in method.required_inputs
+        )
         incomplete = any(
             isinstance(r.value, Unknown) and r.value.reason is UnknownReason.INCOMPLETE_INPUT
             for r in results
         )
-        return MethodExecution(
-            method.id,
-            method.version,
-            RunStatus.PARTIAL if incomplete else RunStatus.SUCCESS,
-            (),
-            results,
-            method.limitations,
-        )
-
-    @staticmethod
-    def _failure(method: AnalysisMethod, code: BlockerCode, text: str) -> MethodExecution:
-        return MethodExecution(
-            method.id,
-            method.version,
-            RunStatus.FAILED,
-            (Blocker(code, text),),
-            (),
-            method.limitations,
+        return replace(
+            execution,
+            status=RunStatus.PARTIAL if incomplete or left_out else RunStatus.SUCCEEDED,
+            blockers=left_out,
+            results=results,
         )
 
     def _result(
         self, method: AnalysisMethod, output: IndicatorOutput, inputs: AnalysisInputs
     ) -> AnalysisResult:
-        references = _references(method, output, inputs)
+        references = _references(method, output.uses, output.subject, inputs)
         # Parameters are choices about what to ask, not uncertain knowledge.
         used = [r for r in references if r.kind is not InputKind.PARAMETER]
         flags = [*output.flags]
@@ -209,6 +244,9 @@ class AnalysisService:
             inputs=references,
             context_fingerprint=_fingerprint(references),
             flags=tuple(dict.fromkeys(flags)),
+            uncertainty=UncertaintyNotStated()
+            if isinstance(output.value, Unknown)
+            else output.uncertainty or UncertaintyNotPropagated(method.uncertainty_note),
             subject=output.subject,
         )
 
@@ -217,7 +255,9 @@ def missing_inputs(method: AnalysisMethod, inputs: AnalysisInputs) -> tuple[Inpu
     parameters, scenario = inputs.parameters, inputs.scenario
     available = {
         InputName.VERIFIED_BOUNDARY: inputs.measures is not None,
-        InputName.LOCATION: inputs.location is not None,
+        # An unreadable boundary must not be replaced silently by the stated location.
+        InputName.LOCATION: inputs.location is not None
+        and not any(r.record_type == "SiteBoundary" for r in inputs.invalid),
         InputName.TIME_ZONE: inputs.site.time_zone is not None,
         InputName.INSTANT: parameters.instant is not None,
         InputName.DATE: parameters.day is not None,
@@ -231,18 +271,64 @@ def missing_inputs(method: AnalysisMethod, inputs: AnalysisInputs) -> tuple[Inpu
     return tuple(name for name in method.required_inputs if not available[name])
 
 
-def _missing_text(name: InputName, inputs: AnalysisInputs) -> str:
+def _failed(execution: MethodExecution, code: BlockerCode, text: str) -> MethodExecution:
+    return replace(execution, status=RunStatus.FAILED, blockers=(Blocker(code, text),))
+
+
+def _invalid_text(record: InvalidRecord) -> str:
+    return (
+        f"The stored {record.record_type} {record.id} is invalid and was not used: {record.reason}"
+    )
+
+
+def _blocker(name: InputName, inputs: AnalysisInputs) -> Blocker:
+    kind = "ClimateSeries" if name is InputName.CLIMATE_SERIES else "SiteBoundary"
+    if name in (InputName.CLIMATE_SERIES, InputName.VERIFIED_BOUNDARY, InputName.LOCATION):
+        # A gap caused by a damaged record is not the same as data never supplied.
+        for record in reversed(inputs.invalid):
+            if record.record_type == kind:
+                return Blocker(BlockerCode.INVALID_INPUT, _invalid_text(record), name)
     if name is InputName.VERIFIED_BOUNDARY and inputs.boundary is not None:
-        return "The boundary CRS is unknown. Add the boundary again with its CRS."
-    return _MISSING_TEXT.get(name, f"Add the scenario parameter {name}.")
+        text = "The boundary CRS is unknown. Add the boundary again with its CRS."
+    else:
+        text = _MISSING_TEXT.get(name, f"Add the scenario parameter {name}.")
+    return Blocker(BlockerCode.MISSING_INPUT, text, name)
+
+
+def _with_local_instant(
+    parameters: AnalysisParameters, local: datetime, time_zone: str | None
+) -> AnalysisParameters:
+    if parameters.instant is not None:
+        raise InvalidValueError("State either an instant or a local time, not both.")
+    if time_zone is None:
+        raise InvalidValueError(
+            "A local time needs the site's time zone.",
+            hint="Add the time zone to the site, or state the instant with a UTC offset.",
+        )
+    return replace(parameters, instant=resolve_local_time(local, time_zone))
+
+
+def _method_inputs(method: AnalysisMethod, inputs: AnalysisInputs) -> tuple[InputReference, ...]:
+    """Reference every available input that the method takes."""
+    needs = set(method.required_inputs)
+    uses = {InputKind.PARAMETER}
+    if InputName.VERIFIED_BOUNDARY in needs:
+        uses.add(InputKind.BOUNDARY)
+    if InputName.LOCATION in needs:
+        uses.add(inputs.location_source)
+    if InputName.SCENARIO in needs:
+        uses.add(InputKind.SCENARIO)
+    if InputName.CLIMATE_SERIES in needs:
+        uses.add(InputKind.CLIMATE_SERIES)
+    return _references(method, uses, None, inputs)
 
 
 def _references(
-    method: AnalysisMethod, output: IndicatorOutput, inputs: AnalysisInputs
+    method: AnalysisMethod, uses: Collection[InputKind], subject: str | None, inputs: AnalysisInputs
 ) -> tuple[InputReference, ...]:
     references: list[InputReference] = []
-    if InputKind.BOUNDARY in output.uses and inputs.boundary is not None:
-        boundary = inputs.boundary
+    site, boundary, scenario = inputs.site, inputs.boundary, inputs.scenario
+    if InputKind.BOUNDARY in uses and boundary is not None:
         references.append(
             InputReference(
                 InputKind.BOUNDARY,
@@ -252,18 +338,18 @@ def _references(
                 boundary.evidence_ids,
             )
         )
-    if InputKind.SITE in output.uses and inputs.site.location is not None:
+    if InputKind.SITE in uses and site.location is not None:
         references.append(
             InputReference(
                 InputKind.SITE,
-                inputs.site.id,
-                describe_location(inputs.site.location),
-                Classification.UNKNOWN,
+                site.id,
+                describe_location(site.location),
+                site.location_classification,
+                site.location_evidence_ids,
             )
         )
-    if InputKind.CLIMATE_SERIES in output.uses:
-        series = next(s for s in inputs.climate_series if s.id == output.subject)
-        references.append(
+    if InputKind.CLIMATE_SERIES in uses:
+        references.extend(
             InputReference(
                 InputKind.CLIMATE_SERIES,
                 series.id,
@@ -271,17 +357,19 @@ def _references(
                 series.classification,
                 series.evidence_ids,
             )
+            for series in inputs.climate_series
+            if subject in (None, series.id)
         )
-    if InputKind.SCENARIO in output.uses and inputs.scenario is not None:
+    if InputKind.SCENARIO in uses and scenario is not None:
         references.append(
             InputReference(
                 InputKind.SCENARIO,
-                inputs.scenario.id,
-                f"Scenario '{inputs.scenario.name}'",
-                Classification.ASSUMED,
+                scenario.id,
+                f"Scenario '{scenario.name}'",
+                Classification.SYNTHETIC if scenario.synthetic else Classification.ASSUMED,
             )
         )
-    if InputKind.PARAMETER in output.uses:
+    if InputKind.PARAMETER in uses:
         references.extend(
             InputReference(
                 InputKind.PARAMETER, name, describe_parameter(name, value), Classification.ASSUMED
@@ -306,6 +394,16 @@ def _method_parameters(method: AnalysisMethod, inputs: AnalysisInputs) -> dict[s
             if base is not None:
                 values[name] = f"{base.magnitude} {base.unit}"
     return values
+
+
+def _input_fingerprint(method: AnalysisMethod, references: tuple[InputReference, ...]) -> str:
+    """Hash everything that determines the results of an execution."""
+    used = sorted(
+        (r.kind.value, r.reference, r.description, r.classification.value, sorted(r.evidence_ids))
+        for r in references
+    )
+    text = json.dumps([method.id, method.version, used])
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _fingerprint(references: tuple[InputReference, ...]) -> str:

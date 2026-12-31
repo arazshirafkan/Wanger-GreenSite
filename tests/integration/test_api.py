@@ -1,8 +1,10 @@
 import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 from starlette.testclient import TestClient
 
 from wanger_greensite.bootstrap import Services
@@ -98,7 +100,10 @@ def test_complete_workflow(client: TestClient, project_id: str, site_id: str) ->
         {"description": "Level", "reason": "No survey", "origin": "architect", "impact": "high"},
     )
     reviewed = post(
-        client, f"/assumptions/{assumption['id']}/review", {"status": "accepted"}, status=200
+        client,
+        f"/assumptions/{assumption['id']}/review",
+        {"status": "accepted", "expected_version": 1},
+        status=200,
     )
     assert reviewed["review_status"] == "accepted"
     post(
@@ -183,7 +188,7 @@ def test_complete_workflow(client: TestClient, project_id: str, site_id: str) ->
         f"/sites/{site_id}/analyses",
     ):
         response = client.get(API + path, params={"limit": 1})
-        assert response.status_code == 200 and len(response.json()) == 1, path
+        assert response.status_code == 200 and len(response.json()["items"]) == 1, path
 
 
 def test_health_methods_and_openapi(client: TestClient) -> None:
@@ -195,13 +200,16 @@ def test_health_methods_and_openapi(client: TestClient) -> None:
 def test_updates_change_only_supplied_fields(
     client: TestClient, project_id: str, site_id: str
 ) -> None:
-    project = client.patch(f"{API}/projects/{project_id}", json={"region": "North"}).json()
+    project = client.patch(
+        f"{API}/projects/{project_id}", json={"region": "North", "expected_version": 1}
+    ).json()
     assert (project["name"], project["country"], project["region"]) == ("Synthetic", "DE", "North")
     site = client.patch(
-        f"{API}/sites/{site_id}", json={"location": {"latitude": 51, "longitude": 9}}
+        f"{API}/sites/{site_id}",
+        json={"location": {"latitude": 51, "longitude": 9}, "expected_version": 1},
     ).json()
     assert site["time_zone"] == "Europe/Berlin"
-    response = client.patch(f"{API}/projects/{project_id}", json={"id": "x"})
+    response = client.patch(f"{API}/projects/{project_id}", json={"id": "x", "expected_version": 1})
     assert response.status_code == 422
 
 
@@ -277,3 +285,84 @@ def test_foreign_host_and_origin_are_refused(client: TestClient) -> None:
 def test_page_limits(client: TestClient) -> None:
     assert client.get(f"{API}/projects", params={"limit": 0}).status_code == 422
     assert client.get(f"{API}/projects", params={"limit": 10_000}).status_code == 422
+
+
+def test_conflicting_update_is_a_409(client: TestClient, project_id: str) -> None:
+    url = f"{API}/projects/{project_id}"
+    assert client.patch(url, json={"region": "North"}).status_code == 422  # no version
+    first = client.patch(url, json={"region": "North", "expected_version": 1})
+    assert first.json()["version"] == 2
+    merged = client.patch(url, json={"intended_use": "Homes", "expected_version": 1})
+    assert (merged.status_code, merged.json()["region"]) == (200, "North")
+    conflict = client.patch(url, json={"region": "South", "expected_version": 1})
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "version_conflict"
+    assert "region" in conflict.json()["error"]["message"]
+
+
+def test_readiness_follows_the_schema(client: TestClient, services: Services) -> None:
+    assert client.get(f"{API}/ready").json() == {"ready": True}
+    with services.engine.begin() as connection:
+        connection.execute(sa.text("UPDATE alembic_version SET version_num = '0001'"))
+    response = client.get(f"{API}/ready")
+    assert (response.status_code, response.json()) == (503, {"ready": False})
+    assert client.get(f"{API}/health").status_code == 200
+
+
+def test_deletion_needs_the_project_name(client: TestClient, project_id: str) -> None:
+    url = f"{API}/projects/{project_id}"
+    assert client.delete(url).status_code == 422
+    refused = client.delete(url, params={"confirm_name": "x"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "confirmation_mismatch")
+    assert client.delete(url, params={"confirm_name": "Synthetic"}).status_code == 204
+    assert client.get(url).status_code == 404
+    assert client.delete(url, params={"confirm_name": "Synthetic"}).status_code == 404
+
+
+def test_export_can_be_imported_over_http(client: TestClient, project_id: str) -> None:
+    url = f"{API}/projects/{project_id}"
+    document = client.get(f"{url}/export").json()
+    assert client.post(f"{API}/projects/import", json=document).status_code == 409
+    client.delete(url, params={"confirm_name": "Synthetic"})
+    imported = client.post(f"{API}/projects/import", json=document)
+    assert (imported.status_code, imported.json()["id"]) == (201, project_id)
+    assert client.post(f"{API}/projects/import", json={}).status_code == 422
+    client.delete(url, params={"confirm_name": "Synthetic"})
+    document["project"]["country"] = "Germany"
+    assert client.post(f"{API}/projects/import", json=document).status_code == 422
+
+
+@pytest.mark.parametrize("identifier", ["%00", "a%20b", "..%2f..%2fetc", "x" * 65])
+def test_malformed_identifiers_are_client_errors(client: TestClient, identifier: str) -> None:
+    assert client.get(f"{API}/projects/{identifier}").status_code in (404, 422)
+
+
+def test_null_characters_are_refused(client: TestClient, project_id: str) -> None:
+    assert client.post(f"{API}/projects", json={"name": "a\0b"}).status_code == 422
+    body = {"source_name": "x", "evidence_type": "other", "synthetic": True}
+    response = client.post(
+        f"{API}/projects/{project_id}/evidence", json={**body, "supersedes_id": "\0"}
+    )
+    assert response.status_code == 422
+
+
+def test_documentation_page_is_opt_in(client: TestClient, services: Services) -> None:
+    # The page loads scripts from a public server.
+    assert client.get("/docs").status_code == 404
+    app = create_app(Settings(database_url="sqlite://", api_docs=True), services)
+    with TestClient(app, base_url="http://localhost") as with_docs:
+        assert with_docs.get("/docs").status_code == 200
+
+
+def test_list_reports_the_total(client: TestClient) -> None:
+    for name in "abc":
+        post(client, "/projects", {"name": name})
+    page = client.get(f"{API}/projects", params={"limit": 2, "offset": 2}).json()
+    assert [p["name"] for p in page["items"]] == ["c"]
+    assert (page["total"], page["limit"], page["offset"]) == (3, 2, 2)
+
+
+def test_published_contract_is_up_to_date(client: TestClient) -> None:
+    """A change of the public API must be visible in review."""
+    published = json.loads((Path(__file__).parents[2] / "docs/openapi.json").read_text())
+    assert client.get("/openapi.json").json() == published, "Run scripts/write_openapi.py"

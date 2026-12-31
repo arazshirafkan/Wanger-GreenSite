@@ -36,3 +36,21 @@ class NotFoundError(DomainError):
 
 class ConflictError(DomainError):
     code = "conflict"
+
+
+class VersionConflictError(ConflictError):
+    """Another update changed the same fields since the caller read the record."""
+
+    code = "version_conflict"
+
+
+class BusyError(ConflictError):
+    """The database stayed locked by other writers. Nothing was changed."""
+
+    code = "busy"
+
+
+class InvalidRecordError(DomainError):
+    """A stored record no longer satisfies the rules of its type."""
+
+    code = "invalid_stored_record"

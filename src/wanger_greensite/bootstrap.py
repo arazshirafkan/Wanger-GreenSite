@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -16,6 +17,7 @@ from wanger_greensite.application.context import Context
 from wanger_greensite.application.decision_support import DecisionSupportService
 from wanger_greensite.application.records import ProjectService, SiteService
 from wanger_greensite.application.reports import ReportService
+from wanger_greensite.application.transfer import TransferService
 from wanger_greensite.infrastructure.database import SqlUnitOfWork, create_engine, migrate
 from wanger_greensite.infrastructure.settings import Settings
 
@@ -29,6 +31,7 @@ class Services:
     comparison: ComparisonService
     decisions: DecisionSupportService
     reports: ReportService
+    transfer: TransferService
 
 
 def build_services(
@@ -40,7 +43,7 @@ def build_services(
 ) -> Services:
     database = create_engine(settings.database_url)
     migrate(database)
-    context = Context(lambda: SqlUnitOfWork(database), clock, new_id)
+    context = Context(partial(SqlUnitOfWork, database), clock, new_id)
     geospatial = PyprojGeospatialProcessor()
     analysis = AnalysisService(
         context, geospatial, engines or default_engines(), UNSUPPORTED_ANALYSES
@@ -51,7 +54,8 @@ def build_services(
         projects=ProjectService(context),
         sites=SiteService(context, geospatial),
         analysis=analysis,
-        comparison=ComparisonService(context),
+        comparison=ComparisonService(context, methods),
         decisions=DecisionSupportService(context, methods),
         reports=ReportService(context, geospatial, methods, UNSUPPORTED_ANALYSES),
+        transfer=TransferService(context, geospatial),
     )

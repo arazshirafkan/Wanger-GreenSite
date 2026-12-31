@@ -4,18 +4,25 @@ import re
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 
-from wanger_greensite.domain.analysis import AnalysisResult, AnalysisRun, IndicatorValue
+from wanger_greensite.domain.analysis import (
+    AnalysisResult,
+    AnalysisRun,
+    Currency,
+    IndicatorValue,
+)
 from wanger_greensite.domain.comparison import FindingCategory
 from wanger_greensite.domain.quality import Classification
 from wanger_greensite.domain.quantities import (
     ExpandedUncertainty,
+    MethodErrorBound,
+    ResultUncertainty,
     StandardUncertainty,
-    Uncertainty,
+    UncertaintyNotPropagated,
     UncertaintyNotStated,
     Unit,
     Unknown,
 )
-from wanger_greensite.reporting.model import SiteReport
+from wanger_greensite.reporting.model import ClimateSeriesSummary, SiteReport
 
 UNKNOWN_TEXT = "unknown (not supplied)"
 _MARKDOWN = re.compile(r"([\\`*_\[\]#|~])")
@@ -49,7 +56,11 @@ def _value(value: IndicatorValue | None, indicator: str = "") -> str:
     return f"{_number(value.magnitude, position=position)}{unit}"
 
 
-def _uncertainty(value: Uncertainty) -> str:
+def _uncertainty(value: ResultUncertainty) -> str:
+    if isinstance(value, UncertaintyNotPropagated):
+        return f"not propagated: {escape(value.reason)}"
+    if isinstance(value, MethodErrorBound):
+        return f"method error up to {_value(value.half_width)}"
     if isinstance(value, UncertaintyNotStated):
         return "not stated"
     if isinstance(value, StandardUncertainty):
@@ -84,6 +95,7 @@ def render_markdown(report: SiteReport) -> str:
         ("Data completeness", _completeness),
         ("Analysis methods", _methods),
         ("Results", _results),
+        ("Analysis history", _history),
         ("Scenario comparison", _comparison),
         ("Assumptions", _assumptions),
         ("Uncertainty", _uncertainties),
@@ -102,6 +114,9 @@ def render_markdown(report: SiteReport) -> str:
         "> Decision support for early screening only. Not a survey, design, or approval.",
         "",
     ]
+    if report.warnings:
+        for warning in report.warnings:
+            lines += [f"> **Warning.** {escape(warning)}", ""]
     for number, (title, render) in enumerate(sections, start=1):
         lines += [f"## {number}. {title}", "", *render(report)]
     return "\n".join(lines).rstrip() + "\n"
@@ -133,6 +148,8 @@ def _site(r: SiteReport) -> list[str]:
         [
             ("Location description", _user(s.location_description)),
             ("Stated location (WGS 84 latitude, longitude)", location or UNKNOWN_TEXT),
+            ("Location classification", str(s.location_classification)),
+            ("Location evidence", _ids(s.location_evidence_ids)),
             ("Time zone", _user(s.time_zone)),
             ("Status", str(s.status)),
         ]
@@ -160,6 +177,15 @@ def _boundary(r: SiteReport) -> list[str]:
     return _facts(facts)
 
 
+def _measured_where(c: ClimateSeriesSummary) -> str:
+    point, height = c.measurement_point, c.measurement_height
+    position = f" ({point.latitude}, {point.longitude})" if point else ""
+    return (
+        f"{escape(c.measurement_location)}{position}; "
+        f"height {_value(height) if height else 'unknown'}"
+    )
+
+
 def _inputs(r: SiteReport) -> list[str]:
     observations = [
         [
@@ -178,14 +204,20 @@ def _inputs(r: SiteReport) -> list[str]:
             f"{c.variable}, {c.statistic} [{c.unit}]",
             f"{c.start.isoformat()} to {c.end.isoformat()}",
             f"{c.sample_count}, {100 * c.completeness:.1f} % present",
-            escape(c.measurement_location),
+            _measured_where(c),
             str(c.classification),
             _ids(c.evidence_ids),
         ]
         for c in r.climate_series
     ]
     parameters = [
-        [escape(s.name), str(p.name), _value(p.value), escape(p.reason)]
+        [
+            escape(s.name) + (" (**synthetic**)" if s.synthetic else ""),
+            str(p.name),
+            _value(p.value),
+            _uncertainty(p.uncertainty),
+            escape(p.reason),
+        ]
         for s in r.scenarios
         for p in s.parameters
     ]
@@ -206,7 +238,11 @@ def _inputs(r: SiteReport) -> list[str]:
         ),
         "### Scenario parameters (all assumed)",
         "",
-        *_table(["Scenario", "Parameter", "Value", "Reason"], parameters, "None supplied."),
+        *_table(
+            ["Scenario", "Parameter", "Value", "Uncertainty", "Reason"],
+            parameters,
+            "None supplied.",
+        ),
     ]
 
 
@@ -266,7 +302,9 @@ def _methods(r: SiteReport) -> list[str]:
 
 def _run_label(r: SiteReport, run: AnalysisRun) -> str:
     names = {s.id: s.name for s in r.scenarios}
-    return f"Scenario: {escape(names[run.scenario_id])}" if run.scenario_id else "Site"
+    if run.scenario_id is None:
+        return "Site"
+    return f"Scenario: {escape(names.get(run.scenario_id, run.scenario_id))}"
 
 
 def _basis(result: AnalysisResult) -> str:
@@ -277,30 +315,35 @@ def _results(r: SiteReport) -> list[str]:
     if not r.runs:
         return ["No analysis has been run.", ""]
     series = {c.id: c.name for c in r.climate_series}
-    lines = ["Values are rounded for reading. The JSON report has the unrounded values.", ""]
+    states = {h.execution_id: h for h in r.analysis_history}
+    lines = [
+        "Values are rounded for reading. The JSON report has the unrounded values. Outdated and "
+        "superseded results are listed in the next section only.",
+        "",
+    ]
     for run in r.runs:
+        current = [e for e in run.executions if states[e.id].currency is Currency.CURRENT]
         rows = [
             [
                 result.indicator
                 + (f" ({escape(series[result.subject])})" if result.subject in series else ""),
                 _value(result.value, result.indicator),
+                _uncertainty(result.uncertainty),
                 str(result.classification),
                 f"{result.method_id} {result.method_version}",
                 _basis(result),
                 _ids(result.evidence_ids),
             ]
-            for result in run.results
+            for execution in current
+            for result in execution.results
         ]
+        headers = ["Indicator", "Value", "Uncertainty", "Classification", "Method", "Inputs"]
         lines += [
             f"### {_run_label(r, run)}",
             "",
             f"Run `{run.id}` at {run.executed_at.isoformat()}, status **{run.status}**.",
             "",
-            *_table(
-                ["Indicator", "Value", "Classification", "Method", "Inputs", "Evidence"],
-                rows,
-                "No results.",
-            ),
+            *_table([*headers, "Evidence"], rows, "No current results."),
         ]
         for execution in run.executions:
             lines += [
@@ -309,6 +352,24 @@ def _results(r: SiteReport) -> list[str]:
             ]
         lines.append("")
     return lines
+
+
+def _history(r: SiteReport) -> list[str]:
+    names = {s.id: s.name for s in r.scenarios}
+    rows = [
+        [
+            h.executed_at.isoformat(),
+            escape(names.get(h.scenario_id, h.scenario_id)) if h.scenario_id else "Site",
+            escape(f"{h.method_id} {h.method_version or ''}"),
+            escape("; ".join(h.parameters)) or "none",
+            str(h.status),
+            str(h.currency),
+            escape(" ".join(h.reasons)),
+        ]
+        for h in r.analysis_history
+    ]
+    headers = ["Time", "Subject", "Method", "Parameters", "Status", "Validity", "Reason"]
+    return _table(headers, rows, "No analysis has been run.")
 
 
 def _comparison(r: SiteReport) -> list[str]:
@@ -326,7 +387,10 @@ def _comparison(r: SiteReport) -> list[str]:
                 d = cell.difference_from_baseline
                 text += f" ({'+' if d.magnitude >= 0 else ''}{_value(d)})"
             cells.append(text)
-        rows.append([row.indicator, *cells, str(row.comparability), escape(row.explanation)])
+        question = f" ({escape('; '.join(row.parameters))})" if row.parameters else ""
+        rows.append(
+            [row.indicator + question, *cells, str(row.comparability), escape(row.explanation)]
+        )
     return [
         f"Differences are relative to the first scenario, {escape(c.scenarios[0].scenario_name)}. "
         "The scenarios are not ranked.",
@@ -344,7 +408,7 @@ def _comparison(r: SiteReport) -> list[str]:
 def _assumptions(r: SiteReport) -> list[str]:
     rows = [
         [
-            escape(a.description),
+            escape(a.description) + (" (**synthetic**)" if a.synthetic else ""),
             _value(a.value) if a.value else "none",
             escape(a.reason),
             escape(a.origin),
@@ -365,7 +429,8 @@ def _uncertainties(r: SiteReport) -> list[str]:
         if o.value is not None
     ]
     return [
-        "Calculated results have no stated uncertainty. This does not mean they are exact.",
+        "Section 8 states the uncertainty of each result. *Not propagated* does not mean exact. A "
+        "method error compares the method with a reference and leaves out the input uncertainty.",
         "",
         *_table(["Observation", "Value", "Uncertainty"], rows, "No quantified observations."),
     ]
@@ -390,11 +455,21 @@ def _flags(r: SiteReport) -> list[str]:
 
 def _by_category(r: SiteReport, *categories: FindingCategory) -> list[str]:
     rows = [
-        [str(f.kind), str(f.category), escape(f.statement), _ids(f.basis)]
+        [
+            str(f.category),
+            escape(f.statement) + (" (**synthetic**)" if f.depends_on_synthetic_data else ""),
+            f"{f.kind}, {f.strength}",
+            escape(f.rationale),
+            _ids(f.basis),
+            escape(" ".join(f.unknowns)) or "none stated",
+            escape(" ".join(f.invalidated_by)) or "none stated",
+            escape(" ".join(f.would_improve)) or "none stated",
+        ]
         for f in r.decision_support.findings
         if f.category in categories
     ]
-    return _table(["Kind", "Category", "Statement", "Basis"], rows, "None.")
+    headers = ["Category", "Statement", "Kind and support", "Why", "Basis", "Unknown"]
+    return _table([*headers, "Invalidated by", "Would help"], rows, "None.")
 
 
 def _missing(r: SiteReport) -> list[str]:
@@ -420,6 +495,8 @@ def _findings(r: SiteReport) -> list[str]:
     return _by_category(
         r,
         FindingCategory.OPPORTUNITY,
+        FindingCategory.INDICATION,
+        FindingCategory.TRADE_OFF,
         FindingCategory.CONSTRAINT,
         FindingCategory.CONFLICTING_EVIDENCE,
         FindingCategory.CRITICAL_ASSUMPTION,

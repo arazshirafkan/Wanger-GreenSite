@@ -1,19 +1,25 @@
 """Shared fixtures. All data in this test suite is SYNTHETIC."""
 
 import itertools
+import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 
 from wanger_greensite.bootstrap import Services, build_services
 from wanger_greensite.domain.entities import Evidence, EvidenceType, Project, Site
 from wanger_greensite.domain.geometry import BoundaryGeometry, CoordinateReference
+from wanger_greensite.infrastructure.database import create_engine, metadata
 from wanger_greensite.infrastructure.settings import Settings
 
 NOW = datetime(2026, 1, 1, 12, tzinfo=UTC)
 UTM32 = CoordinateReference("EPSG", "25832")
+
+POSTGRES_URL = os.environ.get("GREENSITE_TEST_POSTGRES_URL")
 
 
 def rectangle(x: float, y: float, width: float, height: float) -> BoundaryGeometry:
@@ -49,3 +55,26 @@ def evidence(services: Services, project: Project) -> Evidence:
         "synthetic": True,
     }
     return services.projects.register_evidence(project.id, fields)
+
+
+@pytest.fixture(
+    params=[
+        "sqlite",
+        pytest.param(
+            "postgresql",
+            marks=pytest.mark.skipif(
+                POSTGRES_URL is None, reason="opt-in: set GREENSITE_TEST_POSTGRES_URL"
+            ),
+        ),
+    ]
+)
+def url(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[str]:
+    if request.param == "sqlite":
+        yield f"sqlite:///{tmp_path}/nested/test.db"
+        return
+    assert POSTGRES_URL is not None
+    yield POSTGRES_URL
+    engine = create_engine(POSTGRES_URL)
+    with engine.begin() as connection:
+        metadata.drop_all(connection)
+        connection.execute(sa.text("DROP TABLE IF EXISTS alembic_version"))

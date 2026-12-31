@@ -7,13 +7,14 @@ from enum import StrEnum
 from wanger_greensite.domain.analysis import IndicatorValue
 from wanger_greensite.domain.errors import InvalidValueError
 from wanger_greensite.domain.quality import Classification
-from wanger_greensite.domain.quantities import Quantity, Unit
+from wanger_greensite.domain.quantities import Quantity, ResultUncertainty, Unit
 
 
 class Comparability(StrEnum):
     COMPARABLE = "comparable"
     INCOMPATIBLE = "incompatible"
     MISSING_VALUES = "missing_values"
+    STALE = "stale"
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +26,7 @@ class ComparisonCell:
     difference_from_baseline: Quantity | None
     note: str | None = None
     classification: Classification | None = None
+    uncertainty: ResultUncertainty | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,7 @@ class ComparisonRow:
     comparability: Comparability
     explanation: str
     cells: tuple[ComparisonCell, ...]
+    parameters: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +68,8 @@ class CriterionScore:
     normalized_weight: float
     score: float | None
     contribution: float | None
+    # The value was outside the stated range, so the score was limited to 0 or 1.
+    limited: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,10 +82,19 @@ class ScenarioScore:
 
 
 @dataclass(frozen=True, slots=True)
+class WeightSensitivity:
+    """Whether the order of total scores changes when one weight is scaled."""
+
+    indicator: str
+    factor: float
+    order_changes: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ScenarioRunReference:
     scenario_id: str
     scenario_name: str
-    run_id: str | None
+    run_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,12 +106,15 @@ class ScenarioComparison:
     criteria: tuple[Criterion, ...]
     scores: tuple[ScenarioScore, ...]
     notes: tuple[str, ...]
+    weight_sensitivity: tuple[WeightSensitivity, ...] = ()
 
 
 class InputState(StrEnum):
     PRESENT = "present"
     WEAK = "weak"
     MISSING = "missing"
+    # A record exists but cannot be read, which is not the same as missing data.
+    INVALID = "invalid"
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,12 +146,23 @@ class StatementKind(StrEnum):
 
 class FindingCategory(StrEnum):
     OPPORTUNITY = "opportunity"
+    INDICATION = "indication"
+    TRADE_OFF = "trade_off"
     CONSTRAINT = "constraint"
     MISSING_INFORMATION = "missing_information"
     CRITICAL_ASSUMPTION = "critical_assumption"
     CONFLICTING_EVIDENCE = "conflicting_evidence"
     PROFESSIONAL_REVIEW = "professional_review"
     NEXT_ANALYSIS = "next_analysis"
+
+
+class FindingStrength(StrEnum):
+    """How far the records support a statement. This is not a probability."""
+
+    STRONG = "strongly_supported"
+    PRELIMINARY = "preliminary"
+    CONDITIONAL = "conditional"
+    UNSUPPORTED = "unsupported"
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +172,16 @@ class Finding:
     statement: str
     # Record identifiers, or the rule that produced the finding.
     basis: tuple[str, ...]
+    strength: FindingStrength
+    rationale: str
+    evidence_ids: tuple[str, ...] = ()
+    assumption_ids: tuple[str, ...] = ()
+    method_ids: tuple[str, ...] = ()
+    result_ids: tuple[str, ...] = ()
+    unknowns: tuple[str, ...] = ()
+    invalidated_by: tuple[str, ...] = ()
+    would_improve: tuple[str, ...] = ()
+    depends_on_synthetic_data: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,11 +191,18 @@ class DecisionSupport:
     findings: tuple[Finding, ...]
 
 
+def is_outside_range(value: Quantity, criterion: Criterion) -> bool:
+    return not 0 <= _position(value, criterion) <= 1
+
+
 def score_quantity(value: Quantity, criterion: Criterion) -> float:
+    return max(0.0, min(1.0, _position(value, criterion)))
+
+
+def _position(value: Quantity, criterion: Criterion) -> float:
     worst = criterion.worst.magnitude
     best = criterion.best.to(criterion.worst.unit).magnitude
-    position = (value.to(criterion.worst.unit).magnitude - worst) / (best - worst)
-    return max(0.0, min(1.0, position))
+    return (value.to(criterion.worst.unit).magnitude - worst) / (best - worst)
 
 
 def subtract(value: Quantity, baseline: Quantity) -> Quantity:

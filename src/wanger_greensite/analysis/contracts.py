@@ -9,9 +9,16 @@ from wanger_greensite.domain.analysis import (
     IndicatorValue,
     InputKind,
 )
-from wanger_greensite.domain.entities import ClimateSeries, Scenario, Site, SiteBoundary
+from wanger_greensite.domain.entities import (
+    ClimateSeries,
+    InvalidRecord,
+    Scenario,
+    Site,
+    SiteBoundary,
+)
 from wanger_greensite.domain.geometry import BoundaryMeasures, GeographicPoint
 from wanger_greensite.domain.quality import QualityFlag
+from wanger_greensite.domain.quantities import ResultUncertainty
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +28,8 @@ class AnalysisInputs:
     scenario: Scenario | None
     climate_series: tuple[ClimateSeries, ...]
     parameters: AnalysisParameters
+    # Stored records that could not be used. They never reach a calculation.
+    invalid: tuple[InvalidRecord, ...] = ()
 
     @property
     def measures(self) -> BoundaryMeasures | None:
@@ -48,6 +57,8 @@ class IndicatorOutput:
     uses: tuple[InputKind, ...]
     flags: tuple[QualityFlag, ...] = ()
     subject: str | None = None
+    # None: the method does not carry uncertainty through to this value.
+    uncertainty: ResultUncertainty | None = None
 
 
 class AnalysisEngine(Protocol):

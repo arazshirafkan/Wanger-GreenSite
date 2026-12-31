@@ -1,9 +1,11 @@
 """Methods that evaluate a design scenario from its explicit assumptions."""
 
 import math
+from collections.abc import Callable
 
 from wanger_greensite.analysis.contracts import AnalysisInputs, IndicatorOutput
 from wanger_greensite.analysis.solar import sun_position
+from wanger_greensite.analysis.uncertainty import Input, propagate
 from wanger_greensite.domain.analysis import (
     AnalysisMethod,
     IndicatorValue,
@@ -24,10 +26,21 @@ def _parameter(inputs: AnalysisInputs, name: Name, unit: Unit) -> float:
     return quantity.to(unit).magnitude
 
 
+def _uncertain_inputs(inputs: AnalysisInputs, names: tuple[Name, ...]) -> list[Input]:
+    """Return lengths in metres with their stated uncertainty."""
+    assert inputs.scenario is not None
+    return [
+        (p.name.value, p.value.to(Unit.METRE), p.uncertainty)
+        for name in names
+        for p in inputs.scenario.parameters
+        if p.name is name
+    ]
+
+
 class ScenarioMassingEngine:
     method = AnalysisMethod(
         id="scenario-massing",
-        version="1.0",
+        version="1.1",
         name="Rectangular massing",
         category="massing",
         description=(
@@ -57,6 +70,10 @@ class ScenarioMassingEngine:
         applicability="Early massing alternatives only.",
         validation_status=ValidationStatus.DEFINITION,
         validation_note="Arithmetic checked against a hand-calculated example.",
+        uncertainty_note="Stated parameter uncertainties are carried through. Without them the "
+        "result says so.",
+        preconditions=("Every parameter is greater than zero.",),
+        error_conditions=("Fails if a result is too large for a number.",),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
@@ -75,13 +92,34 @@ class ScenarioMassingEngine:
             "exposed_surface_area": Quantity(surface, Unit.SQUARE_METRE),
             "surface_to_volume": Quantity(surface / volume, Unit.PER_METRE),
         }
-        return tuple(IndicatorOutput(k, v, (InputKind.SCENARIO,)) for k, v in values.items())
+        plan = (Name.BUILDING_LENGTH, Name.BUILDING_WIDTH)
+        block = (*plan, Name.FLOOR_TO_FLOOR_HEIGHT)
+        # Each function rises or falls steadily with every argument.
+        formulas: dict[str, tuple[tuple[Name, ...], Callable[..., float]]] = {
+            "footprint_area": (plan, lambda x, y: x * y),
+            "gross_floor_area": (plan, lambda x, y: x * y * floors),
+            "building_height": ((Name.FLOOR_TO_FLOOR_HEIGHT,), lambda h: floors * h),
+            "enclosed_volume": (block, lambda x, y, h: x * y * floors * h),
+            "exposed_surface_area": (block, lambda x, y, h: 2 * (x + y) * floors * h + x * y),
+            "surface_to_volume": (block, lambda x, y, h: 2 * (x + y) / (x * y) + 1 / (floors * h)),
+        }
+        return tuple(
+            IndicatorOutput(
+                k,
+                v,
+                (InputKind.SCENARIO,),
+                uncertainty=propagate(
+                    formulas[k][1], _uncertain_inputs(inputs, formulas[k][0]), v.unit
+                ),
+            )
+            for k, v in values.items()
+        )
 
 
 class ScenarioSiteUseEngine:
     method = AnalysisMethod(
         id="scenario-site-use",
-        version="1.0",
+        version="1.1",
         name="Site coverage and floor area ratio",
         category="massing",
         description="Footprint, and gross floor area, each divided by the site area.",
@@ -103,6 +141,12 @@ class ScenarioSiteUseEngine:
         applicability="Early massing alternatives only.",
         validation_status=ValidationStatus.DEFINITION,
         validation_note="Arithmetic checked against a hand-calculated example.",
+        uncertainty_note="A boundary carries no coordinate uncertainty, so the uncertainty of the "
+        "site area is unknown.",
+        supported_geometry="Any verified boundary.",
+        supported_crs="Any CRS supported for boundaries.",
+        preconditions=("The boundary is verified and every parameter is greater than zero.",),
+        error_conditions=("A footprint larger than the site is flagged, not refused.",),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:
@@ -134,7 +178,7 @@ class ScenarioSiteUseEngine:
 class FacadeSunEngine:
     method = AnalysisMethod(
         id="facade-sun-geometry",
-        version="1.0",
+        version="1.1",
         name="Direct sun on the main facade",
         category="solar-geometry",
         description=(
@@ -161,6 +205,15 @@ class FacadeSunEngine:
         applicability="Vertical facades with a horizontal overhang.",
         validation_status=ValidationStatus.REFERENCE_TESTED,
         validation_note="Projection checked against an independent three-dimensional ray test.",
+        uncertainty_note="Not propagated: shading does not change steadily with every input, and "
+        "the location has no stated uncertainty.",
+        supported_geometry="A point: the boundary centroid, or else the stated site location.",
+        supported_crs="Any CRS supported for boundaries; WGS 84 for a stated location.",
+        preconditions=("The instant has a UTC offset.",),
+        error_conditions=(
+            "Fails outside the years 1901 to 2099.",
+            "Unknown when no direct sun reaches the facade.",
+        ),
     )
 
     def execute(self, inputs: AnalysisInputs) -> tuple[IndicatorOutput, ...]:

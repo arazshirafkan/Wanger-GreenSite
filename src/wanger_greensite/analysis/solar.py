@@ -2,12 +2,13 @@
 
 Source: J. Meeus, Astronomical Algorithms, 2nd ed., chapters 25 and 28, and the
 NOAA Global Monitoring Laboratory solar calculation details. Accuracy measured
-against an independent implementation is recorded in docs/ANALYSIS_METHODS.md.
+against an independent implementation is recorded in docs/SCIENTIFIC_VALIDATION.md.
 
 This is geometry only. It says nothing about irradiance, cloud, or shading.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, tzinfo
 
@@ -16,6 +17,11 @@ from wanger_greensite.domain.errors import InvalidValueError
 FIRST_YEAR, LAST_YEAR = 1901, 2099
 # Sun centre at rise and set: 34' standard refraction + 16' solar radius.
 RISE_SET_ZENITH_DEG = 90.833
+# Rounded up from the largest difference found against two reference
+# implementations. See docs/SCIENTIFIC_VALIDATION.md.
+MAX_ANGLE_ERROR_DEG = 0.02
+# Closer to a pole the daily motion no longer dominates the seasonal motion.
+MAX_EVENT_LATITUDE = 89.5
 
 _J2000 = datetime(2000, 1, 1, 12, tzinfo=UTC)
 
@@ -33,12 +39,23 @@ class SunPosition:
 
 
 @dataclass(frozen=True, slots=True)
+class HorizonCrossing:
+    time: datetime
+    # How far an altitude error of MAX_ANGLE_ERROR_DEG can shift the time. None:
+    # such an error could make the event disappear.
+    error_seconds: float | None
+
+
+@dataclass(frozen=True, slots=True)
 class SunDay:
     noon: datetime
     noon_altitude: float
-    # None for both when the sun does not cross the horizon on this day.
-    sunrise: datetime | None
-    sunset: datetime | None
+    sunrise: HorizonCrossing | None
+    sunset: HorizonCrossing | None
+    # Highest and lowest altitude relative to the rise and set altitude, in degrees.
+    highest: float
+    lowest_before: float
+    lowest_after: float
 
 
 def _require_supported(year: int) -> None:
@@ -81,6 +98,10 @@ def sun_coordinates(instant: datetime) -> SunCoordinates:
 def sun_position(latitude: float, longitude: float, instant: datetime) -> SunPosition:
     utc = instant.astimezone(UTC)
     _require_supported(utc.year)
+    return _position(latitude, longitude, utc)
+
+
+def _position(latitude: float, longitude: float, utc: datetime) -> SunPosition:
     sun = sun_coordinates(utc)
     minutes = utc.hour * 60 + utc.minute + (utc.second + utc.microsecond / 1e6) / 60
     hour_angle = math.radians((minutes + sun.equation_of_time + 4 * longitude) / 4 - 180)
@@ -100,23 +121,81 @@ def sun_position(latitude: float, longitude: float, instant: datetime) -> SunPos
 def sun_day(latitude: float, longitude: float, day: date, zone: tzinfo) -> SunDay:
     """Return the solar day whose noon falls on the local civil date ``day``."""
     _require_supported(day.year)
-    midnight = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(UTC)
-    noon = _transit(longitude, midnight)
-    if noon < midnight:
-        noon = _transit(longitude, midnight + timedelta(days=1))
-    elif noon >= midnight + timedelta(days=1):
-        noon = _transit(longitude, midnight - timedelta(days=1))
-    declination = sun_coordinates(noon).declination
-    sunrise = _horizon_crossing(latitude, noon, -1)
-    sunset = _horizon_crossing(latitude, noon, 1)
-    if sunrise is None or sunset is None:
-        sunrise = sunset = None
+    if abs(latitude) > MAX_EVENT_LATITUDE:
+        raise InvalidValueError(
+            f"Sunrise and sunset are not supported beyond latitude {MAX_EVENT_LATITUDE}."
+        )
+    utc_day = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    noons = (_transit(longitude, utc_day + timedelta(days=n)) for n in (-1, 0, 1))
+    noon = next((n for n in noons if n.astimezone(zone).date() == day), None)
+    if noon is None:
+        raise InvalidValueError("No solar noon falls on this date in the stated time zone.")
+
+    def height(seconds: float) -> float:
+        """Altitude above the rise and set altitude, relative to solar noon."""
+        instant = noon + timedelta(seconds=seconds)
+        return _position(latitude, longitude, instant).altitude + RISE_SET_ZENITH_DEG - 90
+
+    peak = _extreme(height, 0, 1)
+    before, after = _extreme(height, -HALF_DAY_S, -1), _extreme(height, HALF_DAY_S, -1)
+
+    def crossing(trough: float) -> HorizonCrossing | None:
+        # The altitude changes in one direction only between the peak and a trough.
+        found = _root(height, peak, trough, 0.0)
+        if found is None:
+            return None
+        limits = [
+            _root(height, peak, trough, e) for e in (-MAX_ANGLE_ERROR_DEG, MAX_ANGLE_ERROR_DEG)
+        ]
+        known = [abs(limit - found) for limit in limits if limit is not None]
+        time = (noon + timedelta(seconds=found)).astimezone(zone)
+        return HorizonCrossing(time, max(known) if len(known) == 2 else None)
+
     return SunDay(
         noon=noon.astimezone(zone),
-        noon_altitude=90 - abs(latitude - declination),
-        sunrise=sunrise and sunrise.astimezone(zone),
-        sunset=sunset and sunset.astimezone(zone),
+        noon_altitude=90 - abs(latitude - sun_coordinates(noon).declination),
+        sunrise=crossing(before),
+        sunset=crossing(after),
+        highest=height(peak),
+        lowest_before=height(before),
+        lowest_after=height(after),
     )
+
+
+HALF_DAY_S = 43_200.0
+_GOLDEN = (math.sqrt(5) - 1) / 2
+
+
+def _extreme(height: Callable[[float], float], centre: float, sign: int) -> float:
+    """Find the highest (sign 1) or lowest (-1) point within three hours of ``centre``.
+
+    It differs from the transit because the declination changes during the day.
+    """
+    low, high = centre - 10_800, centre + 10_800
+    while high - low > 0.01:
+        width = _GOLDEN * (high - low)
+        first, second = high - width, low + width
+        if sign * height(first) > sign * height(second):
+            high = second
+        else:
+            low = first
+    return (low + high) / 2
+
+
+def _root(
+    height: Callable[[float], float], peak: float, trough: float, level: float
+) -> float | None:
+    """Bisect for the time between ``peak`` and ``trough`` at which height equals ``level``."""
+    above, below = peak, trough
+    if height(above) <= level or height(below) > level:
+        return None
+    while abs(above - below) > 0.001:
+        middle = (above + below) / 2
+        if height(middle) > level:
+            above = middle
+        else:
+            below = middle
+    return (above + below) / 2
 
 
 def _transit(longitude: float, reference: datetime) -> datetime:
@@ -127,25 +206,3 @@ def _transit(longitude: float, reference: datetime) -> datetime:
         equation = sun_coordinates(noon).equation_of_time
         noon = base + timedelta(minutes=720 - 4 * longitude - equation)
     return noon
-
-
-def _horizon_crossing(latitude: float, noon: datetime, direction: int) -> datetime | None:
-    phi = math.radians(latitude)
-    noon_equation = sun_coordinates(noon).equation_of_time
-    event = noon
-    for _ in range(4):
-        sun = sun_coordinates(event)
-        delta = math.radians(sun.declination)
-        denominator = math.cos(phi) * math.cos(delta)
-        if abs(denominator) < 1e-9:
-            return None
-        cosine = (
-            math.cos(math.radians(RISE_SET_ZENITH_DEG)) - math.sin(phi) * math.sin(delta)
-        ) / denominator
-        if abs(cosine) > 1:
-            return None
-        event = noon + timedelta(
-            minutes=direction * 4 * math.degrees(math.acos(cosine))
-            - (sun.equation_of_time - noon_equation)
-        )
-    return event

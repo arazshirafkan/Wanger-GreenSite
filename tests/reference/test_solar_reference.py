@@ -4,11 +4,13 @@
 pvlib 0.16.2, an independent implementation of I. Reda and A. Andreas,
 NREL/TP-560-34302. Rise and set are roots of ``spa_python`` elevation = -0.833
 degrees within the local date; noon is from ``sun_rise_set_transit_spa``. The
-places and times are synthetic. The wider comparison is described in docs/ANALYSIS_METHODS.md.
+places and times are synthetic. The wider comparison
+is described in docs/SCIENTIFIC_VALIDATION.md.
 """
 
 import math
 from datetime import UTC, date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -61,8 +63,8 @@ def test_day(
     lat: float, lon: float, day: str, offset: int, rise: str, noon: str, set_: str
 ) -> None:
     sun = sun_day(lat, lon, date.fromisoformat(day), timezone(timedelta(hours=offset)))
-    for actual, expected in ((sun.sunrise, rise), (sun.noon, noon), (sun.sunset, set_)):
-        assert actual is not None
+    assert sun.sunrise and sun.sunset
+    for actual, expected in ((sun.sunrise.time, rise), (sun.noon, noon), (sun.sunset.time, set_)):
         reference = datetime.fromisoformat(f"{day}T{expected}{offset:+03d}:00")
         assert abs((actual - reference).total_seconds()) < 10
 
@@ -79,7 +81,7 @@ def test_noon_falls_on_the_requested_local_date(longitude: float, offset: int) -
     zone = timezone(timedelta(hours=offset))
     sun = sun_day(20, longitude, date(2026, 3, 1), zone)
     assert sun.noon.date() == date(2026, 3, 1)
-    assert sun.sunrise and sun.sunset and sun.sunrise < sun.noon < sun.sunset
+    assert sun.sunrise and sun.sunset and sun.sunrise.time < sun.noon < sun.sunset.time
     position = sun_position(20, longitude, sun.noon)
     assert position.altitude == pytest.approx(sun.noon_altitude, abs=0.01)
 
@@ -123,3 +125,47 @@ def test_overhang_shadow_against_ray_intersection(
 def test_no_direct_sun_below_the_horizon() -> None:
     assert facade_incidence(-1, 180, 180) is None
     assert facade_incidence(30, None, 180) is None
+
+
+def test_grazing_sun_has_no_error_limit() -> None:
+    """In Tromsoe the midnight sun starts at about this date in 2026."""
+    sun = sun_day(69.6502, 18.9553, date(2026, 5, 18), ZoneInfo("Europe/Oslo"))
+    assert sun.sunrise is not None and sun.sunset is None
+    assert abs(sun.lowest_before) < 0.05 and sun.lowest_after > 0
+
+
+def test_event_error_grows_with_latitude_and_covers_a_shifted_sun() -> None:
+    errors = []
+    for latitude in (0, 45, 60, 66):
+        sun = sun_day(latitude, 0, date(2026, 6, 1), UTC)
+        assert sun.sunrise and sun.sunrise.error_seconds
+        errors.append(sun.sunrise.error_seconds)
+        altitude = sun_position(latitude, 0, sun.sunrise.time).altitude
+        assert altitude == pytest.approx(-0.833, abs=1e-4)
+    assert errors == sorted(errors)
+    assert errors[0] == pytest.approx(0.02 * 240 / math.cos(math.radians(22)), rel=0.02)
+
+
+def test_date_line_places_and_skipped_date() -> None:
+    kiritimati = ZoneInfo("Pacific/Kiritimati")  # UTC+14 at longitude -157
+    sun = sun_day(1.87, -157.4, date(2026, 3, 1), kiritimati)
+    assert sun.noon.date() == date(2026, 3, 1)
+    assert sun.sunrise and sun.sunrise.time.date() == date(2026, 3, 1)
+    with pytest.raises(InvalidValueError, match="No solar noon"):
+        sun_day(-13.8, -171.8, date(2011, 12, 30), ZoneInfo("Pacific/Apia"))
+    with pytest.raises(InvalidValueError, match="latitude"):
+        sun_day(89.9, 0, date(2026, 6, 1), UTC)
+
+
+def test_first_and_last_supported_day() -> None:
+    for day in (date(1901, 1, 1), date(2099, 12, 31)):
+        assert sun_day(40, 0, day, UTC).sunrise is not None
+
+
+@pytest.mark.parametrize("day", [date(2026, 3, 28), date(2026, 3, 29), date(2026, 3, 30)])
+def test_clock_change_does_not_move_the_sun(day: date) -> None:
+    berlin = sun_day(52.5, 13.4, day, ZoneInfo("Europe/Berlin"))
+    utc = sun_day(52.5, 13.4, day, UTC)
+    assert berlin.sunrise and utc.sunrise
+    assert berlin.sunrise.time == utc.sunrise.time
+    assert berlin.noon == utc.noon

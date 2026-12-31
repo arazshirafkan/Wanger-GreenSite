@@ -156,7 +156,7 @@ def test_transformation_without_required_grid_fails_instead_of_degrading() -> No
 
 
 def test_transform_round_trip() -> None:
-    back = GEO.transform(GEO.transform(SITE, UTM32, WGS84), WGS84, UTM32)
+    back = GEO.transform(GEO.transform(SITE, UTM32, WGS84).geometry, WGS84, UTM32).geometry
     for a, b in zip(SITE.positions, back.positions, strict=True):
         assert a == pytest.approx(b, abs=1e-4)
 
@@ -230,3 +230,33 @@ def test_geojson_export_round_trip_and_ring_order() -> None:
     geometry, _ = parse_geojson(clockwise)
     exported = to_geojson(geometry, {})
     assert exported["geometry"]["coordinates"] == [RING]
+
+
+def test_transformation_states_its_operation_and_accuracy() -> None:
+    applied = GEO.transform(SITE, UTM32, WGS84).transformation
+    assert (applied.source, applied.target) == ("EPSG:25832", "OGC:CRS84")
+    assert applied.best_available and applied.accuracy_m == 1.0
+    assert "UTM zone 32N" in applied.operation
+
+
+@pytest.mark.parametrize(
+    ("crs", "x", "y", "accuracy"),
+    [("EPSG:27700", 530_000, 180_000, 2.0), ("EPSG:2263", 985_000, 200_000, 4.0)],
+)
+def test_less_accurate_operation_needs_consent(
+    crs: str, x: float, y: float, accuracy: float
+) -> None:
+    shape = rectangle(x, y, 50, 50)
+    with pytest.raises(CrsError, match="accuracy|grid|CRS"):
+        GEO.transform(shape, PARSE(crs), WGS84)
+    with pytest.raises(CrsError):
+        GEO.transform(shape, PARSE(crs), WGS84, accept_accuracy_m=1)
+    result = GEO.transform(shape, PARSE(crs), WGS84, accept_accuracy_m=10)
+    assert not result.transformation.best_available
+    assert result.transformation.accuracy_m == accuracy
+
+
+def test_west_axis_crs_is_refused() -> None:
+    # EPSG:5513 counts south and west, so GeoJSON order would be ambiguous.
+    with pytest.raises(CrsError, match="west axis"):
+        GEO.verify(rectangle(1_040_000, 740_000, 50, 50), PARSE("EPSG:5513"))

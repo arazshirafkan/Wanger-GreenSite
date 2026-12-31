@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from wanger_greensite.adapters.geojson import parse_geojson
 from wanger_greensite.domain.entities import (
     ClimateVariable,
     EvidenceType,
@@ -17,7 +18,12 @@ from wanger_greensite.domain.entities import (
     ScenarioParameter,
     TransformationStep,
 )
-from wanger_greensite.domain.geometry import GeographicPoint
+from wanger_greensite.domain.errors import CrsError
+from wanger_greensite.domain.geometry import (
+    BoundaryGeometry,
+    CoordinateReference,
+    GeographicPoint,
+)
 from wanger_greensite.domain.quality import Classification, Confidence, Impact, ReviewStatus
 from wanger_greensite.domain.quantities import (
     Quantity,
@@ -34,7 +40,7 @@ class RequestModel(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _require_encodable_text(cls, body: Any) -> Any:
-        """Reject lone surrogates, which JSON can carry but UTF-8 cannot."""
+        """Reject lone surrogates and null characters, which databases cannot store."""
         pending = [body]
         while pending:
             item = pending.pop()
@@ -43,6 +49,8 @@ class RequestModel(BaseModel):
                     item.encode()
                 except UnicodeEncodeError as error:
                     raise ValueError("Text contains invalid Unicode.") from error
+                if "\0" in item:
+                    raise ValueError("Text contains a null character.")
             elif isinstance(item, dict):
                 pending.extend(item.keys())
                 pending.extend(item.values())
@@ -56,7 +64,16 @@ class RequestModel(BaseModel):
 
     def supplied(self) -> dict[str, Any]:
         """Return only the fields present in the request, for partial updates."""
-        return {name: getattr(self, name) for name in self.model_fields_set}
+        sent = self.model_fields_set - {"expected_version"}
+        return {name: getattr(self, name) for name in sent}
+
+
+class VersionedUpdate(RequestModel):
+    expected_version: int = Field(
+        ge=1,
+        description="The version you have read. If another update has since changed one of the "
+        "same fields, nothing is written and the response is 409.",
+    )
 
 
 class ProjectCreate(RequestModel):
@@ -70,7 +87,7 @@ class ProjectCreate(RequestModel):
     status: RecordStatus = RecordStatus.DRAFT
 
 
-class ProjectUpdate(ProjectCreate):
+class ProjectUpdate(ProjectCreate, VersionedUpdate):
     name: str = ""
 
 
@@ -78,11 +95,13 @@ class SiteCreate(RequestModel):
     name: str
     location_description: str | None = Field(None, max_length=4000)
     location: GeographicPoint | None = None
-    time_zone: str | None = None
+    time_zone: str | None = Field(None, description="An IANA name, for example Europe/Berlin.")
     status: RecordStatus = RecordStatus.DRAFT
+    location_classification: Classification = Classification.UNKNOWN
+    location_evidence_ids: tuple[str, ...] = Field((), max_length=100)
 
 
-class SiteUpdate(SiteCreate):
+class SiteUpdate(SiteCreate, VersionedUpdate):
     name: str = ""
 
 
@@ -96,6 +115,19 @@ class BoundaryInput(RequestModel):
 class BoundaryCreate(BoundaryInput):
     classification: Classification = Classification.UNKNOWN
     evidence_ids: tuple[str, ...] = Field((), max_length=100)
+
+
+def read_boundary(
+    body: BoundaryInput,
+) -> tuple[BoundaryGeometry, CoordinateReference | None]:
+    geometry, declared = parse_geojson(body.geojson)
+    stated = CoordinateReference.parse(body.crs) if body.crs is not None else None
+    if stated and declared and stated != declared:
+        raise CrsError(
+            f"The request states {stated}, but the GeoJSON declares {declared}.",
+            code="crs_conflict",
+        )
+    return geometry, stated or declared
 
 
 class EvidenceCreate(RequestModel):
@@ -139,9 +171,11 @@ class AssumptionCreate(RequestModel):
     value: Quantity | None = None
     confidence: Confidence = Confidence.NOT_STATED
     impact: Impact = Impact.NOT_ASSESSED
+    evidence_ids: tuple[str, ...] = Field((), max_length=100)
+    synthetic: bool = False
 
 
-class AssumptionReview(RequestModel):
+class AssumptionReview(VersionedUpdate):
     status: ReviewStatus
     note: str | None = Field(None, max_length=4000)
 
@@ -157,6 +191,14 @@ class ClimateSeriesCreate(RequestModel):
     classification: Classification
     evidence_ids: tuple[str, ...] = Field(max_length=100)
     measurement_location: str
+    measurement_point: GeographicPoint | None = Field(None, description="WGS 84.")
+    measurement_height: Quantity | None = Field(None, description="Above ground.")
+    aggregation_method: str | None = Field(None, max_length=1000)
+    uncertainty: Uncertainty = Field(
+        UncertaintyNotStated(), description="Of each sample. State temperatures in K."
+    )
+    quality_notes: str | None = Field(None, max_length=4000)
+    transformations: tuple[TransformationStep, ...] = Field((), max_length=100)
 
 
 class ScenarioCreate(RequestModel):
@@ -164,12 +206,18 @@ class ScenarioCreate(RequestModel):
     parameters: tuple[ScenarioParameter, ...]
     description: str | None = Field(None, max_length=4000)
     building_use: str | None = Field(None, max_length=200)
+    synthetic: bool = False
 
 
 class AnalysisRequest(RequestModel):
     method_ids: list[str] | None = Field(None, min_length=1, max_length=50)
     scenario_id: str | None = None
-    instant: datetime | None = None
+    instant: datetime | None = Field(None, description="With a UTC offset.")
+    local_instant: datetime | None = Field(
+        None,
+        description="A clock time at the site, without an offset. A time that a clock change "
+        "skipped or repeated is refused.",
+    )
     day: date | None = None
     heating_base: Quantity | None = None
     cooling_base: Quantity | None = None
@@ -211,3 +259,7 @@ class ErrorResponse(BaseModel):
 class Health(BaseModel):
     status: str
     version: str
+
+
+class Ready(BaseModel):
+    ready: bool

@@ -20,6 +20,7 @@ SECTIONS = [
     "Data completeness",
     "Analysis methods",
     "Results",
+    "Analysis history",
     "Scenario comparison",
     "Assumptions",
     "Uncertainty",
@@ -70,7 +71,7 @@ def test_report_of_an_empty_site_says_unknown(services: Services, site: Site) ->
 
 def test_user_text_cannot_inject_markup(services: Services, site: Site) -> None:
     hostile = "<script>x</script> | [a](javascript:x) `b`\n# Heading"
-    services.sites.update(site.id, {"name": hostile, "location_description": hostile})
+    services.sites.update(site.id, {"name": hostile, "location_description": hostile}, 1)
     text = render_markdown(services.reports.site_report(site.id))
     assert "<script" not in text
     assert "\n# Heading" not in text

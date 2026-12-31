@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from wanger_greensite.domain.entities import SiteBoundary
 from wanger_greensite.domain.errors import CrsError, GeometryError
 from wanger_greensite.domain.geometry import (
     MAX_VERTICES,
@@ -9,7 +10,9 @@ from wanger_greensite.domain.geometry import (
     CoordinateReference,
     Position,
     Ring,
+    TransformedBoundary,
 )
+from wanger_greensite.domain.quality import Classification
 
 
 def parse_geojson(document: object) -> tuple[BoundaryGeometry, CoordinateReference | None]:
@@ -129,3 +132,24 @@ def _oriented(ring: Ring, *, counter_clockwise: bool) -> list[list[float]]:
     )
     ordered = ring if (area > 0) is counter_clockwise else tuple(reversed(ring))
     return [[x, y] for x, y in ordered]
+
+
+def boundary_feature(boundary: SiteBoundary, converted: TransformedBoundary) -> dict[str, Any]:
+    """Write a boundary with its provenance and the conversion applied to it."""
+    applied = converted.transformation
+    return to_geojson(
+        converted.geometry,
+        {
+            "boundary_id": boundary.id,
+            "revision": boundary.revision,
+            "source_crs": str(boundary.crs),
+            "classification": boundary.classification.value,
+            "synthetic": boundary.classification is Classification.SYNTHETIC,
+            "evidence_ids": list(boundary.evidence_ids),
+            "transformation": {
+                "operation": applied.operation,
+                "accuracy_m": applied.accuracy_m,
+                "best_available": applied.best_available,
+            },
+        },
+    )

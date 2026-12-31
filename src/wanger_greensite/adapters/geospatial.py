@@ -9,6 +9,7 @@ import shapely
 from pyproj import CRS, Geod, Transformer
 from pyproj.database import get_database_metadata
 from pyproj.exceptions import CRSError, ProjError
+from pyproj.transformer import AreaOfInterest, TransformerGroup
 from shapely import MultiPolygon, Polygon
 
 from wanger_greensite.domain.errors import CrsError, GeometryError
@@ -21,6 +22,8 @@ from wanger_greensite.domain.geometry import (
     PolygonRings,
     Position,
     SoftwareVersion,
+    Transformation,
+    TransformedBoundary,
     VerificationStatus,
 )
 from wanger_greensite.domain.quality import FlagCode, QualityFlag
@@ -78,10 +81,32 @@ class PyprojGeospatialProcessor:
         geometry: BoundaryGeometry,
         source: CoordinateReference,
         target: CoordinateReference,
-    ) -> BoundaryGeometry:
-        source_crs = _load_crs(source)
+        accept_accuracy_m: float | None = None,
+    ) -> TransformedBoundary:
+        source_crs, target_crs = _load_crs(source), _load_crs(target)
         _check_coordinate_ranges(geometry, source_crs)
-        return _apply(geometry, _transformer(source_crs, _load_crs(target)))
+        transformer = _transformer(source_crs, target_crs)
+        best = True
+        try:
+            converted = _apply(geometry, transformer)
+            transformer = _used_operation(transformer)
+        except CrsError:
+            fallback = _less_accurate(geometry, source_crs, target_crs, accept_accuracy_m)
+            if fallback is None:
+                raise
+            transformer, best = fallback, False
+            converted = _apply(geometry, transformer)
+        accuracy = transformer.accuracy
+        return TransformedBoundary(
+            converted,
+            Transformation(
+                str(source),
+                str(target),
+                transformer.description,
+                float(accuracy) if accuracy is not None and accuracy >= 0 else None,
+                best,
+            ),
+        )
 
 
 def _load_crs(reference: CoordinateReference) -> CRS:
@@ -93,6 +118,11 @@ def _load_crs(reference: CoordinateReference) -> CRS:
         raise CrsError(
             f"{reference} is not a two-dimensional geographic or projected CRS.",
             hint="Use the horizontal CRS of the boundary.",
+        )
+    if any(axis.direction == "west" for axis in crs.axis_info):
+        raise CrsError(
+            f"{reference} has a west axis, which is not supported.",
+            hint="Use a CRS with easting and northing for the same area.",
         )
     base = crs.geodetic_crs
     if (
@@ -130,6 +160,32 @@ def _transformer(source: CRS, target: CRS) -> Transformer:
     return Transformer.from_crs(source, target, always_xy=True, only_best=True)
 
 
+def _used_operation(transformer: Transformer) -> Transformer:
+    try:
+        return transformer.get_last_used_operation()
+    except ProjError:
+        # PROJ chose nothing because there was only one possible operation.
+        return transformer
+
+
+def _less_accurate(
+    geometry: BoundaryGeometry, source: CRS, target: CRS, accept_accuracy_m: float | None
+) -> Transformer | None:
+    """Find the most accurate installed operation within the accuracy the caller accepts."""
+    if accept_accuracy_m is None:
+        return None
+    positions = _to_own_geographic(geometry, source).positions
+    xs, ys = _split(positions)
+    group = TransformerGroup(
+        source,
+        target,
+        always_xy=True,
+        area_of_interest=AreaOfInterest(min(xs), min(ys), max(xs), max(ys)),
+    )
+    usable = [t for t in group.transformers if 0 <= (t.accuracy or -1) <= accept_accuracy_m]
+    return min(usable, key=lambda t: t.accuracy, default=None)
+
+
 def _split(positions: tuple[Position, ...]) -> tuple[list[float], list[float]]:
     return [x for x, _ in positions], [y for _, y in positions]
 
@@ -146,7 +202,8 @@ def _apply(geometry: BoundaryGeometry, transformer: Transformer) -> BoundaryGeom
         raise CrsError(
             "The coordinates could not be transformed at the best available accuracy.",
             code="transformation_failed",
-            hint="Check the CRS. Some datums need grid files that are not installed.",
+            hint="Some datums need grid files that are not installed. An export can state the "
+            "accuracy it accepts instead.",
         ) from error
 
 

@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Any
 from zoneinfo import available_timezones
 
 from wanger_greensite.domain.errors import InvalidValueError, UnitError
@@ -29,6 +30,7 @@ from wanger_greensite.domain.quantities import (
     Unknown,
     dimension_of,
     require_convertible,
+    uncertainty_bounds,
 )
 from wanger_greensite.domain.validation import require_aware, require_text
 
@@ -59,6 +61,10 @@ class Project:
     region: str | None = None
     language: str = "en"
     status: RecordStatus = RecordStatus.DRAFT
+    # Increases with every change. Callers state the version they have read.
+    version: int = 1
+    # Set when the records came from an export file.
+    imported_at: datetime | None = None
 
     def __post_init__(self) -> None:
         require_text(self.name, "Project name", max_length=200)
@@ -80,6 +86,9 @@ class Site:
     location: GeographicPoint | None = None
     time_zone: str | None = None
     status: RecordStatus = RecordStatus.DRAFT
+    location_classification: Classification = Classification.UNKNOWN
+    location_evidence_ids: tuple[str, ...] = ()
+    version: int = 1
 
     def __post_init__(self) -> None:
         require_text(self.name, "Site name", max_length=200)
@@ -87,6 +96,10 @@ class Site:
             raise InvalidValueError(
                 "The time zone is not a known IANA name.", hint="For example Europe/Berlin."
             )
+        if self.location is None and (
+            self.location_evidence_ids or self.location_classification is not Classification.UNKNOWN
+        ):
+            raise InvalidValueError("A classification or evidence needs a location.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,6 +288,9 @@ class Assumption:
     review_status: ReviewStatus = ReviewStatus.UNREVIEWED
     review_note: str | None = None
     reviewed_at: datetime | None = None
+    evidence_ids: tuple[str, ...] = ()
+    synthetic: bool = False
+    version: int = 1
 
     def __post_init__(self) -> None:
         require_text(self.description, "Assumption description")
@@ -325,6 +341,12 @@ class ClimateSeries:
     evidence_ids: tuple[str, ...]
     measurement_location: str
     created_at: datetime
+    measurement_point: GeographicPoint | None = None
+    measurement_height: Quantity | None = None
+    aggregation_method: str | None = None
+    uncertainty: Uncertainty = UncertaintyNotStated()
+    quality_notes: str | None = None
+    transformations: tuple[TransformationStep, ...] = ()
 
     def __post_init__(self) -> None:
         require_text(self.name, "Series name", max_length=200)
@@ -343,6 +365,8 @@ class ClimateSeries:
         expected = CLIMATE_DIMENSIONS[self.variable]
         if dimension_of(self.unit) is not expected:
             raise UnitError(f"{self.variable} needs a unit of {expected}.")
+        if self.measurement_height and self.measurement_height.dimension is not Dimension.LENGTH:
+            raise UnitError("The measurement height needs a unit of length.")
         is_total = self.statistic is SampleStatistic.TOTAL
         if is_total is not (self.variable is ClimateVariable.PRECIPITATION):
             raise InvalidValueError(
@@ -350,6 +374,13 @@ class ClimateSeries:
             )
         for value in self.present_values:
             self._check_sample(value)
+        if isinstance(self.uncertainty, UncertaintyInterval):
+            raise InvalidValueError(
+                "An interval cannot describe the uncertainty of a whole series.",
+                hint="State a standard or expanded uncertainty for each sample.",
+            )
+        for value in self.present_values[:1]:
+            require_convertible(Quantity(value, self.unit), self.uncertainty)
 
     def _check_sample(self, value: float) -> None:
         if not math.isfinite(value):
@@ -409,6 +440,7 @@ class ScenarioParameter:
     name: ScenarioParameterName
     value: Quantity
     reason: str
+    uncertainty: Uncertainty = UncertaintyNotStated()
 
     def __post_init__(self) -> None:
         require_text(self.reason, "Scenario parameter reason")
@@ -426,6 +458,21 @@ class ScenarioParameter:
             raise InvalidValueError(f"{self.name} must be greater than zero.")
         if self.name is ScenarioParameterName.FLOOR_COUNT and not magnitude.is_integer():
             raise InvalidValueError("The floor count must be a whole number.")
+        if not isinstance(self.uncertainty, UncertaintyNotStated):
+            self._check_uncertainty()
+
+    def _check_uncertainty(self) -> None:
+        if self.name is ScenarioParameterName.FLOOR_COUNT:
+            raise InvalidValueError("A floor count is exact and has no uncertainty.")
+        require_convertible(self.value, self.uncertainty)
+        bounds = uncertainty_bounds(self.value, self.uncertainty)
+        assert bounds is not None
+        if isinstance(self.uncertainty, UncertaintyInterval) and not (
+            bounds[0] <= self.value.magnitude <= bounds[1]
+        ):
+            raise InvalidValueError("The value is outside its uncertainty interval.")
+        if self.name is not ScenarioParameterName.MAIN_FACADE_AZIMUTH and bounds[0] < 0:
+            raise InvalidValueError("The uncertainty would allow a negative dimension.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -439,6 +486,8 @@ class Scenario:
     parameters: tuple[ScenarioParameter, ...]
     description: str | None = None
     building_use: str | None = None
+    # Invented for a test or demonstration rather than considered for the project.
+    synthetic: bool = False
 
     def __post_init__(self) -> None:
         require_text(self.name, "Scenario name", max_length=200)
@@ -448,6 +497,29 @@ class Scenario:
 
     def parameter(self, name: ScenarioParameterName) -> Quantity | None:
         return next((p.value for p in self.parameters if p.name is name), None)
+
+
+@dataclass(frozen=True, slots=True)
+class RecordChange:
+    """One accepted update of an editable record. ``version`` is the version it created."""
+
+    id: str
+    record_id: str
+    version: int
+    changed_at: datetime
+    fields: tuple[str, ...]
+    previous_values: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class InvalidRecord:
+    """Identifies a stored record that cannot be used, and why."""
+
+    record_type: str
+    id: str
+    reason: str
+    # The stored document, kept only in the project export.
+    document: Any = None
 
 
 @dataclass(frozen=True, slots=True)
