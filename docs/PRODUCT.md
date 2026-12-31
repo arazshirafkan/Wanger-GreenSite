@@ -69,7 +69,7 @@ Before committing substantial design effort, understand the site's constraints a
 
 ## Current state
 
-Version 1.0.0-rc1 covers steps 1, 2, and 4 to 8 of the workflow, through the API and the command line. Step 3 is not implemented: users supply all data. The user hypothesis has not been tested.
+Version 1.1.0-rc1 covers steps 1, 2, and 4 to 8 of the workflow, through the API and the command line. Step 3 is not implemented: users supply all data. The user hypothesis has not been tested.
 
 ## Success criteria for the first usable slice
 

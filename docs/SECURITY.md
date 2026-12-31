@@ -1,6 +1,6 @@
 # Security
 
-**Status:** suitable for one user on one computer. **Not suitable for a network or the internet.**
+**Status:** no independent review has taken place; [SECURITY_AUDIT](audits/SECURITY_AUDIT.md) lists what was checked. Suitable for one user on one computer. **Not suitable for a network or the internet.**
 
 ## Threat model
 

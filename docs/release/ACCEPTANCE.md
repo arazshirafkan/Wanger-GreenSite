@@ -1,5 +1,7 @@
 # Acceptance Criteria: 1.0.0-rc1
 
+**Historical.** [V1_FINAL_ACCEPTANCE_REPORT](V1_FINAL_ACCEPTANCE_REPORT.md) describes the present version.
+
 **Met** means that the named evidence exists in this repository. **Blocked** means that it cannot be met by implementation work alone.
 
 ## Defects from the audit

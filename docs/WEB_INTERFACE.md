@@ -42,7 +42,7 @@ The texts of the pages are in `fa.js`, and those of the server and the report in
 ## Limits
 
 - The Persian translation has not been reviewed by a building professional. Messages about a malformed request can still be in English.
-- A source file is described, not kept: the browser calculates its checksum and only sends its name, type, size, and checksum.
+- The original of a climate file is kept. A file attached to any other source is only described: the browser sends its name, type, size, and checksum.
 - There is no undo. Records other than projects, sites, and assumption reviews cannot be edited.
 - A project of more than 5 MB must be imported with the command line.
 

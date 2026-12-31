@@ -52,9 +52,13 @@ Roadmap items are hypotheses and gates, not promises or fixed delivery dates. A 
 
 **Exit gate:** target users can complete the workflow and correctly interpret its warnings.
 
+## Version 1.1.0-rc1
+
+[V1_FINAL_ACCEPTANCE_REPORT](release/V1_FINAL_ACCEPTANCE_REPORT.md) has its state, [V1_1_ROADMAP](release/V1_1_ROADMAP.md) the next steps, and [FINAL_RELEASE_CHECKLIST](release/FINAL_RELEASE_CHECKLIST.md) what a stable release needs.
+
 ## Version 1.0.0-rc1
 
-`docs/release/RELEASE_NOTES_1.0.0-rc1.md` describes the release candidate, and `docs/release/ACCEPTANCE.md` its criteria. A stable 1.0.0 needs the open reviews above, the owner's decision on ADRs 0003 to 0009, and a license.
+`docs/release/RELEASE_NOTES_1.0.0-rc1.md` describes the release candidate, and `docs/release/ACCEPTANCE.md` its criteria. A stable 1.0.0 needs the open reviews above, the owner's decision on ADRs 0003 to 0010, and a license.
 
 ## Integration strategy gate
 

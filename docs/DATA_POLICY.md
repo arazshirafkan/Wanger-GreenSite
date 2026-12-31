@@ -21,6 +21,8 @@ Capture the fields that apply to each source:
 
 Do not invent unavailable metadata. Represent it as unknown.
 
+Imported climate files are kept byte by byte, with their SHA-256. Each import records the file, its encoding, the rows read, the choices made, the software, and what it found. Nothing is corrected or left out silently. A file is not taken as representative of a site; the person who imports it decides that.
+
 ## Value classification
 
 Every material input/result must be classified as one of:

@@ -84,4 +84,6 @@ Reference: Monte Carlo sampling with fixed seeds, in `tests/reference/test_uncer
 
 - Agreement with measurements, surveys, or real buildings.
 - Usefulness of any indicator for a design decision.
-- Climate summaries and massing beyond hand-calculated and sampled examples.
+- Climate methods and massing beyond hand-calculated and sampled examples.
+
+[SCIENTIFIC_VALIDATION_REPORT](audits/SCIENTIFIC_VALIDATION_REPORT.md) covers every method, its level of evidence, and the review that is still needed.

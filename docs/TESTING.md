@@ -6,6 +6,7 @@
 uv run pytest                      # everything
 uv run pytest tests/unit           # domain, geometry, local time, architecture, and documentation
 uv run pytest tests/integration    # workflows, database, API, command line, and reports
+uv run pytest tests/scientific     # methods against formulas, and rules that hold for any input
 uv run pytest tests/reference      # methods against independent references
 ```
 
@@ -14,7 +15,25 @@ uv run pytest tests/reference      # methods against independent references
 | Unit | Rules and edge cases behave as designed | That the rules are right for users |
 | Integration | The parts work together on a real database | Behavior under load |
 | Browser | A person can complete the workflow in the web interface | That people understand it |
+| Scientific | Methods agree with formulas, hand calculation, and generated input | The same as below |
 | Reference | Methods agree with independent calculations | Fitness for professional use |
+
+## Systems
+
+| System | Python | Database | Where |
+| --- | --- | --- | --- |
+| Linux (Ubuntu) | 3.12, 3.13, 3.14 | SQLite, PostgreSQL 16 | Local and CI |
+| Windows, macOS | 3.12 | SQLite | CI, job *Tests on windows-latest / macos-latest* |
+
+A system counts as tested only while its CI job passes. The web interface is tested in Chromium on Linux only.
+
+## Optional engine
+
+18 tests compare with pvlib. Without the extra `engines`, they are skipped: `uv sync --extra dev --extra engines`.
+
+## Generated input
+
+Hypothesis writes the input of `tests/scientific/test_properties.py`. The same input is used on every run, so a failure can be repeated.
 
 ## PostgreSQL
 
@@ -41,6 +60,7 @@ uv run --with playwright pytest tests/browser
 ## Special files
 
 - `tests/data/v0_1_0_demo.sql` is a synthetic database written by version 0.1.0. It tests the upgrade.
+- `tests/data/v1_0_0_rc1_demo.sql` and `tests/data/v1_0_0_rc1_export.json` are the same for version 1.0.0-rc1.
 - `docs/openapi.json` is the API contract. After an intended change, run `uv run python scripts/write_openapi.py` and review the difference.
 - `scripts/check_wheel.py` installs a built wheel in a new environment and uses it.
 
@@ -50,9 +70,9 @@ uv run --with playwright pytest tests/browser
 
 ## Known gaps
 
-- Random input tests use fixed seeds and a few hundred requests. There is no continuous fuzzing.
+- Random input is the same on every run. There is no continuous fuzzing.
 - No load tests with many users.
-- No tests on Windows or macOS, or in browsers other than Chromium.
+- No tests in browsers other than Chromium, and none of the web interface on Windows or macOS.
 - No test with a screen reader.
 - No comparison with surveyed boundaries.
 - No coverage threshold.

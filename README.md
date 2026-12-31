@@ -4,7 +4,7 @@
 
 Wanger GreenSite is an early-stage platform concept for evaluating a building site before design decisions become expensive. Its first product slice is a traceable site-feasibility workflow: collect site inputs, attach environmental evidence, evaluate clearly bounded indicators, compare preliminary design scenarios, and produce a report that exposes its assumptions and uncertainty.
 
-> **Project status:** release candidate 1.0.0-rc1, not independently reviewed. Its outputs are for early screening and must not be used to approve a site, building design, construction method, or regulatory compliance.
+> **Project status:** release candidate 1.1.0-rc1, not independently reviewed. Its outputs are for early screening and must not be used to approve a site, building design, construction method, or regulatory compliance.
 
 ## Product principles
 
@@ -34,14 +34,14 @@ The first milestone is not a full BIM authoring tool, structural design system, 
 
 - **Records:** projects, sites, boundary revisions, evidence, observations, assumptions, climate series, scenarios, and decisions.
 - **Boundaries:** GeoJSON import and export, geometry checks, explicit CRS handling, and geodesic area and perimeter.
-- **Climate files:** import of EnergyPlus weather files (EPW) and CSV tables.
-- **Analysis:** eight deterministic methods for site geometry, boundary orientation, solar geometry, supplied climate series, and simple massing. See `docs/ANALYSIS_METHODS.md`.
-- **Comparison:** scenarios side by side, using only current and compatible results, with optional scores from weights you state and a check of how much the weights matter.
+- **Climate files:** import of EnergyPlus weather files (EPW) and CSV tables. The original file is kept, with a record of what the import found.
+- **Analysis:** twelve deterministic methods for site geometry, boundary orientation, solar geometry, supplied climate series, wind directions, simple massing, and the area inside a setback that you state. See `docs/ANALYSIS_METHODS.md`.
+- **Comparison:** scenarios side by side, using only current and compatible results, with optional scores from weights you state a range from the stated uncertainties, and a check of how much the weights matter.
 - **History:** every execution stays on record and is shown as current, stale, or superseded.
 - **Decision support and reports:** rule-based findings with their basis, and JSON and Markdown reports.
 - **Interfaces:** a web interface on your own computer, a local HTTP API and a command line tool for the whole workflow, including export, import, and deletion.
 
-GreenSite does **not** calculate energy demand, daylight, irradiation, PV yield, embodied carbon, flood risk, ground conditions, or zoning compliance. Requests for these return an explicit blocked state. No external service is connected.
+GreenSite does **not** calculate energy demand, daylight, irradiation, PV yield, embodied carbon, flood risk, ground conditions, or zoning compliance. Requests for these return an explicit blocked state. No external service is connected. A comparison with the open source engine pvlib is optional.
 
 ## Quick start
 
@@ -68,15 +68,19 @@ uv run greensite serve   # then open http://127.0.0.1:8000 in a browser
 - `docs/INTEGRATION_CATALOG.md` — candidate tools and open questions; none is approved.
 - `docs/DOMAIN_MODEL.md` — entities, rules, and relationships.
 - `docs/ANALYSIS_METHODS.md` — formulas, checks, and limits of each method.
+- `docs/ENGINE_ADAPTERS.md` — contract for external engines, and an evaluation of candidates.
 - `docs/SCIENTIFIC_VALIDATION.md` — comparisons with independent software.
 - `docs/WEB_INTERFACE.md` — the web interface: pages, design, and limits.
 - `docs/API.md` — endpoints and examples.
 - `docs/CLI.md` — commands and a complete example.
 - `docs/SECURITY.md` — safeguards and known gaps.
 - `docs/TESTING.md` — test layers and how to run them.
+- `docs/INSTALLATION.md` — installation and upgrade.
+- `docs/TROUBLESHOOTING.md` — common problems.
 - `docs/LOCAL_DEVELOPMENT.md` — setup, quality checks, and dependency changes.
 - `docs/decisions/` — durable architecture decision records, each with an explicit status.
 - `docs/proposals/` — design proposals; not decisions.
+- `docs/audits/` — audits of the repository, methods, security, and decisions.
 - `docs/release/` — release notes, acceptance criteria, and the starting baseline.
 - `validation/` — comparison scripts and their recorded results.
 - `artifacts/greensite-v1-audit/` — audit of the earlier version 0.1.0. It is history: its checksums and findings do not describe the present code.
