@@ -2,51 +2,92 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "claude/greensite-v1-release-candidate"]
   pull_request:
     branches: ["main"]
 
 permissions:
   contents: read
 
+env:
+  # Make every uv command fail instead of silently updating a stale uv.lock.
+  UV_LOCKED: "1"
+  UV_VERSION: "0.14.0"
+
 jobs:
   quality:
+    name: Lint, types, build
     runs-on: ubuntu-latest
-    env:
-      # Make every uv command fail instead of silently updating a stale uv.lock.
-      UV_LOCKED: "1"
+    timeout-minutes: 15
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
         with:
-          python-version-file: ".python-version"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v6
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
         with:
-          version: "0.14.0"
+          version: ${{ env.UV_VERSION }}
           enable-cache: true
-
-      - name: Install project and development dependencies
-        run: uv sync --locked --extra dev
-
+      - run: uv sync --locked --extra dev
       - name: Lint
         run: uv run ruff check .
-
       - name: Check formatting
         run: uv run ruff format --check .
-
       - name: Check types
         run: uv run mypy
-
-      - name: Run tests
-        run: uv run pytest
-
       - name: Build source distribution and wheel
         run: uv build
+      - name: Install the wheel alone and use it
+        run: python3 scripts/check_wheel.py dist/*.whl
 
-      - name: Run the demo workflow from the built wheel in a clean environment
-        run: uv run --isolated --no-project --with dist/*.whl greensite demo --output demo
+  test:
+    name: Tests on Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # A throwaway database that exists only during this job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      GREENSITE_TEST_POSTGRES_URL: "postgresql+psycopg://postgres@127.0.0.1:5432/postgres"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked --extra dev
+      - name: Run all tests, on SQLite and PostgreSQL
+        run: uv run --with 'psycopg[binary]==3.*' pytest
+
+  security:
+    name: Dependency and code security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Check locked dependencies for known vulnerabilities
+        run: |
+          uv export --locked --all-extras --no-emit-project --output-file requirements.txt --quiet
+          uvx pip-audit --requirement requirements.txt --require-hashes --disable-pip
+      - name: Scan the source code
+        run: uvx bandit --recursive src --skip B101
