@@ -12,9 +12,10 @@ Wanger GreenSite is an early-stage platform concept for evaluating a building si
 2. **Measured, modelled, estimated, and unknown are different states.** Never present one as another.
 3. **Uncertainty is a first-class output.** Missing or weak data must reduce confidence and may block a conclusion.
 4. **Use proven engines where appropriate.** Integrate established scientific tools and open standards instead of casually reimplementing them.
-5. **Open by design.** Prefer documented interfaces and portable formats; avoid unnecessary vendor lock-in.
-6. **Human engineering judgment remains essential.** The product supports decisions; it does not replace licensed professionals, field surveys, or statutory approval.
-7. **Build in validated slices.** A small, testable and useful workflow is better than a broad collection of unverified features.
+5. **Own the workflow, integrate the engines.** Wanger owns the evidence, orchestration, comparison, and decision layer; mature specialist tools are integrated when licensing, cost, and validation permit.
+6. **Open by design.** Prefer documented interfaces and portable formats; keep providers replaceable and avoid vendor lock-in.
+7. **Human engineering judgment remains essential.** The product supports decisions; it does not replace licensed professionals, field surveys, or statutory approval.
+8. **Build in validated slices.** A small, testable and useful workflow is better than a broad collection of unverified features.
 
 ## Initial scope
 
